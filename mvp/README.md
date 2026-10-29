@@ -1,30 +1,31 @@
-# Commons — final MVP wireframe
+# Commons — student experience
 
-Clickable prototype of **Commons**, a Luma-style event platform where high-intent, under-resourced juniors and seniors hear from verified people who've been through the college process. Built from the Solution Space doc's *Submission* tab.
+Open `index.html` directly in a browser. No build step is required. Fonts load from Google Fonts, with system fallbacks offline. The prototype uses fictional people, hosts, and opportunities, with March 15, 2027 as its demo date. State resets on reload.
 
-**Open `index.html` in a browser.** No server, build step, or internet needed. All data is mock and resets on reload. Every organization and person is fictional. The demo date is March 15, 2027 (junior spring).
+The student refresh follows [DESIGN.md](DESIGN.md) and the FigJam synthesis in [USER-FLOWS.md](USER-FLOWS.md). The requested pre-publication review and mentor-only answers resolve the synthesis's open discussion-policy questions for this prototype.
 
-- **Notes** (top bar) toggles the dashed design-note callouts that tie each screen to a design constraint. Open `index.html?notes` to start with them on.
-- **Student / Org host / Mentor** (top bar) switches views.
-- `Commons-MVP-wireframe.pdf` is the annotated screenshot deck for submission.
+## Demo path
 
-## Screens
+1. **Discover:** search events or hosts, use compact topic/format/location filters, toggle recommendations, or select a date. Switch to **Opportunities** for partner listings sorted by deadline.
+2. **Verify:** open the shield in the navigation, or RSVP while unverified. Choose school email or counselor confirmation. Use demo code **482913**; invalid or empty codes show an error. No email is actually sent and school affiliation is not checked against a service.
+3. **Event:** open the Meridian info session, RSVP, download a calendar entry, and submit an advance question. Its cheat sheet includes the deadline, required materials, and external application link.
+4. **Opportunity:** view eligibility, tick off application materials, save a reminder, and open the official application link. External URLs are fictional fixture destinations, not live applications.
+5. **Discussions:** open a question thread, mark it helpful, or submit a question/follow-up. Unverified students return to their draft after verification. Questions remain private in the review queue. Only verified mentors/advisors can submit answers.
+6. **Organizations:** search partner organizations and filter by universities/colleges, access nonprofits, scholarship foundations, student/alumni networks, community programs, or the Commons team. Follow them and view events, recordings, and opportunities together.
 
-**Student**: landing · onboarding (4 skippable steps + light verification) · Discover with Events and Scholarships tabs (filters, "For you" with reasons) · event page (host verification, sponsor label, register, linked scholarship) · scholarship page (eligibility, requirements checklist, deadline, official link, related events/recordings) · calendar (org) pages · My Events · Ask a Mentor (pooled, screened, public answers; no DMs) · Recordings.
+## Prototype boundaries
 
-**Org host**: verification application + status · dashboard · create event (promoting a scholarship links an existing one or collects its deadline, essays, recs and documents, which generate the student-facing scholarship page) · event insights (free vs. Partner plan) · recording + summary upload.
+There is no backend, identity service, AI moderation service, human moderation dashboard, email delivery, or playable video. Since automated review is unavailable, new questions and answers remain pending human review and never enter public threads. Existing discussion answers are reviewed fixtures. Verification codes and mentor permissions are front-end demo state, not production security controls.
 
-**Mentor**: verification (college email or diploma) + minor-safety training · question pool and public answering · public profile · host an event (reviewed by Commons).
+The student navigation is the focus. Existing host and mentor screens remain reachable at `#/host` and `#/mentor`, and onboarding at `#/onboarding`. Add `?notes` before the hash to display existing design annotations. The older PDF is an archived wireframe and does not reflect this refresh. The header uses the supplied `Logo.png` wordmark. Organization and event imagery uses locally bundled stock photography; see [photo credits](assets/CREDITS.md).
 
-## Suggested demo path
+## Validation
 
-1. Landing → **Get started** → onboarding → Discover.
-2. Open *Meridian Scholars Award: info session*, then **Register**. You're asked to verify first.
-3. Switch to the **Scholarships** tab, open Meridian, and tick off checklist items.
-4. Switch to **Org host** → Create event → keep "promotes a scholarship" on → **Publish**. Then check the student Scholarships tab.
-5. Dashboard → past *info night* → upload recording → **Publish recording** → View as student.
-6. Switch to **Mentor** → Question pool → answer the Early Decision question. Back as Student, it's in Ask a Mentor.
+Local Chromium checks cover search/reset, verification success and failure, RSVP, private pending questions, and route rendering. Student routes were checked at 390px for horizontal overflow; desktop feed, event, and thread screenshots were visually reviewed. JavaScript syntax checks pass.
 
 ## Files
 
-`index.html` · `styles.css` · `app.js` (screens + interactions) · `data.js` (mock data).
+- `index.html`: document shell and font loading
+- `styles.css`: brand tokens, shared styling, responsive student layouts
+- `app.js`: routes, screens, and in-memory interactions
+- `data.js`: fictional fixtures

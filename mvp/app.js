@@ -26,10 +26,7 @@
   const mentorById = (id) => MENTORS.find((m) => m.id === id);
 
   const TAG_WHY = { fgli: "you're first-gen", income: "matches your aid profile", junior: "made for juniors", ct: "you're in Connecticut", senior: "for seniors", rural: "rural students" };
-  const TONES = {
-    green: ["#dfe9db", "#4d7a55", "#a9c3a3"], red: ["#f1ddd5", "#a9563f", "#d9a492"], blue: ["#dbe3ec", "#4b6886", "#9fb2c7"],
-    yellow: ["#f1e6c6", "#94741f", "#d7c07c"], plum: ["#eadde6", "#7a5674", "#c1a2b9"], ink: ["#e4e1dc", "#2d2b28", "#a39e95"]
-  };
+  const TONES = { green: ["#E0E7EC", "#344847", "#B2C2CF"], red: ["#F5F4D8", "#344847", "#D1C406"], blue: ["#B2C2CF", "#344847", "#E0E7EC"], yellow: ["#F5F4D8", "#344847", "#D1C406"], plum: ["#E0E7EC", "#344847", "#B2C2CF"], ink: ["#344847", "#F5F4D8", "#647171"] };
 
   const ICONS = {
     cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -75,17 +72,30 @@
     if (v === 3) shapes = `<path d="M24 92V50a26 26 0 0 1 52 0v42z" fill="${ac}"/><circle cx="50" cy="50" r="9" fill="${fg}"/><rect x="0" y="88" width="100" height="12" fill="${fg}" opacity=".15"/>`;
     return `<span class="cover"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="${bg}"/>${shapes}<text x="9" y="94" font-family="Inter,Arial,sans-serif" font-size="8" font-weight="700" fill="${fg}" letter-spacing=".4">${esc((label || "").toUpperCase())}</text></svg></span>`;
   }
-  const evCover = (e) => cover(e.id, TOPICS[e.topic].tone, e.type);
+  const ORG_TYPES = { university: "Universities & colleges", nonprofit: "Access nonprofits", foundation: "Scholarship foundations", network: "Student & alumni networks", community: "Community programs", commons: "Commons team" };
+  const ORG_DETAILS = {
+    commons: {type:"commons"}, hillcrest:{type:"university",photo:"campus-group"},
+    meridian:{type:"foundation",photo:"study-group"}, brightpath:{type:"nonprofit",photo:"library-group"},
+    ashford:{type:"network",photo:"campus-group"}, northgate:{type:"university"}, ctaccess:{type:"community",photo:"library-group"}
+  };
+  const stockPhoto = (name, cls = "") => `<img class="stock-photo ${cls}" src="assets/${name}.jpg" alt="" loading="lazy" width="1000" height="667">`;
+  const evCover = (e) => {
+    const photo = ORG_DETAILS[e.cal]?.photo;
+    return photo ? `<span class="cover photo-cover">${stockPhoto(photo)}</span>` : cover(e.id, TOPICS[e.topic].tone, e.type);
+  };
+  const badge = (label, icon, tone = "info") => `<span class="status-tag tag-${tone}">${ic(icon)}<span>${esc(label)}</span></span>`;
+  const typeTag = (type) => { const types = {Panel:["users","info"],AMA:["msg","accent"],Workshop:["edit","success"],"Info session":["cal","info"],"Q&A":["msg","accent"]}; const [icon,tone]=types[type]||["cal","neutral"]; return badge(type,icon,tone); };
+
   const initials = (n) => n.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join("");
   function logo(cal, size = 36) {
     const [bg, fg] = TONES[cal.tone] || TONES.ink;
     return `<span class="logo" style="width:${size}px;height:${size}px;background:${bg};color:${fg};font-size:${Math.round(size * .36)}px">${esc(initials(cal.name))}</span>`;
   }
   function avatar(m, size = 30) {
-    const tones = ["#4d7a55", "#a9563f", "#4b6886", "#94741f", "#7a5674"]; const c = tones[hash(m.id || m.name) % tones.length];
+    const tones = ["#344847", "#506261", "#3F607C"]; const c = tones[hash(m.id || m.name) % tones.length];
     return `<span class="avatar" style="width:${size}px;height:${size}px;background:${c};font-size:${Math.round(size * .38)}px">${esc(initials(m.name))}</span>`;
   }
-  const topicPill = (t) => `<span class="pill t-${TOPICS[t].tone}">${esc(TOPICS[t].short)}</span>`;
+  const topicPill = (t) => badge(TOPICS[t].short, {aid:"award",apps:"edit",choosing:"compass",visits:"globe",stories:"users"}[t], {aid:"success",apps:"accent",choosing:"info",visits:"warning",stories:"info"}[t]);
   const verifiedMark = (txt = "Verified") => `<span class="pill verified">${ic("shield")}${esc(txt)}</span>`;
   const sourcePill = (e) => e.source === "commons" ? `<span class="pill t-ink">Commons Live</span>`
     : e.source === "external" ? `<span class="pill outline">${ic("globe")}External · links out</span>`
@@ -95,12 +105,12 @@
   // ---------- state ----------
   const S = {
     role: "student",
-    registered: new Set(["e1", "e3"]),
+    registered: new Set(),
     saved: new Set(["s1"]),
     following: new Set(STUDENT.following),
     checks: { s1: new Set(["e0", "d0"]) },
     verified: false,
-    tab: "events", topic: "all", forYou: false, fmt: "all", src: "all", pickDay: null,
+    orgType: "all", orgSearch: "", search: "", verifyMethod: "email", verifyStage: "start", votes: new Set(), pending: [], tab: "events", topic: "all", forYou: false, fmt: "all", src: "all", pickDay: null,
     calMonth: [2027, 2], qaTopic: "all", qaSearch: "",
     myQs: MY_QUESTIONS.slice(),
     queue: MENTOR_QUEUE.slice(), answeredByMe: [],
@@ -122,7 +132,7 @@
 
   // ---------- chrome ----------
   const NAV = {
-    student: [["#/discover", "compass", "Discover"], ["#/calendars", "grid", "Calendars"], ["#/my", "cal", "My Events"], ["#/ask", "msg", "Ask a Mentor"], ["#/recordings", "video", "Recordings"]],
+    student: [["#/discover", "compass", "Discover"], ["#/calendars", "grid", "Organizations"], ["#/my", "cal", "My Events"], ["#/ask", "msg", "Discussions"], ["#/recordings", "video", "Recordings"]],
     org: [["#/host", "home", "Dashboard"], ["#/host/create", "plus", "Create event"], ["#/host/verify", "shield", "Verification"], ["#/calendar/" + ORG.cal, "grid", "Public page"]],
     mentor: [["#/mentor", "inbox", "Question pool"], ["#/mentor/create", "plus", "Host an event"], ["#/mentor/profile", "user", "My profile"], ["#/mentor/verify", "shield", "Verification"]]
   };
@@ -134,24 +144,17 @@
   };
 
   function topbar(path) {
-    const links = NAV[S.role].map(([h, i, t]) => `<a href="${h}" class="${path === h.slice(1) || (h !== "#/host" && h !== "#/mentor" && path.startsWith(h.slice(1))) ? "on" : ""}">${ic(i)}${t}</a>`).join("");
-    return `<div class="demo-strip">Prototype · mock data · demo date ${fmtLongDay(TODAY)}, 2027 · all organizations and people are fictional</div>
-    <header class="topbar"><div class="topbar-in">
-      <a class="brand" href="#/"><span class="brand-mark">${logoMark()}</span>Commons</a>
-      <nav class="nav">${links}</nav>
-      <div class="role" title="Demo control: switch views"><div class="role-seg">
-        ${["student", "org", "mentor"].map((r) => `<button data-act="role" data-v="${r}" class="${S.role === r ? "on" : ""}">${{ student: "Student", org: "Org host", mentor: "Mentor" }[r]}</button>`).join("")}
-      </div></div>
-      <button class="btn ghost sm" data-act="notes" title="Show design notes">${ic("edit")}Notes</button>
-      ${avatar(WHO[S.role], 30)}
-    </div></header>`;
+    return `<header class="topbar"><div class="topbar-in"><a class="brand" href="#/discover"><img src="Logo.png?v=380x70" width="380" height="70" alt="Commons"></a><nav class="nav" aria-label="Main navigation">${NAV[S.role].map(([h,i,t]) => `<a href="${h}" title="${t}" aria-label="${t}" ${(path===h.slice(1)||(h==="#/discover"&&path==="/"))?'aria-current="page"':''} class="${(path===h.slice(1)||(h==="#/discover"&&path==="/"))?'on':''}">${ic(i)}<span>${t}</span></a>`).join('')}</nav><a class="icon-btn" href="#/verify" title="${S.verified?'Student verified':'Verify student status'}" aria-label="Student verification">${ic('shield')}</a>${avatar(WHO[S.role],32)}</div></header><div class="prototype-label">Student preview · March 2027 · fictional people & organizations</div>`;
   }
+
   function logoMark() { return `<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 19V11a7 7 0 0 1 14 0v8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="11" r="2.4" fill="#fff"/></svg>`; }
 
   // ---------- routing ----------
   const routes = [
-    [/^\/$/, landing],
+    [/^\/$/, discover],
     [/^\/onboarding$/, onboarding],
+    [/^\/verify$/, verification],
+    [/^\/thread\/(\w+)$/, thread],
     [/^\/discover$/, discover],
     [/^\/event\/(\w+)$/, eventPage],
     [/^\/scholarship\/(\w+)$/, scholarshipPage],
@@ -178,6 +181,9 @@
     let html = `<div class="empty">Page not found. <a class="link" href="${HOME[S.role]}">Go home</a></div>`;
     for (const [re, fn] of routes) { const m = path.match(re); if (m) { html = fn(...m.slice(1)); break; } }
     $("#app").innerHTML = topbar(path) + `<main>${html}</main>`;
+    document.querySelectorAll(".icon-btn[title]").forEach(el=>el.dataset.tooltip=el.title);
+    const draft=$("#askQ"); if(draft && sessionStorage.getItem("commons-question")) { draft.value=sessionStorage.getItem("commons-question"); sessionStorage.removeItem("commons-question"); draft.closest("details").open=true; }
+    const preq=$("#preq"); if(preq) { const key="commons-preq-"+path.split("/").pop(); preq.value=sessionStorage.getItem(key)||""; sessionStorage.removeItem(key); }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", render);
@@ -236,7 +242,7 @@
     if (o.step === 4) body = `<h2>Verify you're a student</h2><p class="muted" style="margin:6px 0 18px">You can browse everything now. Verifying lets you register for events and send questions to mentors.</p>
       <div class="stack">
         <div class="card flat"><div class="field"><span>School email</span><input class="input" placeholder="maya.t@riverside.k12.ct.us" value="maya.t@riverside.k12.ct.us"></div><p class="hint" style="margin-top:6px">We send a one-time code. We don't contact your school.</p></div>
-        <div class="card flat"><div class="row between"><div><b>No school email?</b><p class="small muted">Ask your counselor for a Commons code, or use a personal email and verify later.</p></div><button class="btn sm">Use counselor code</button></div></div>
+        <div class="card flat"><div class="row between"><div><b>No school email?</b><p class="small muted">Ask your counselor for a Commons code, or use a personal email and verify later.</p></div><button class="btn sm" data-act="onboardcounselor">Use counselor code</button></div></div>
       </div>
       ${note("<b>Verification is light for students</b> (school email or counselor confirmation) and strict for hosts and mentors. Browsing never requires it, so it isn't a barrier — D.C. #1.")}
       <div class="row between" style="margin-top:22px"><button class="btn ghost" data-act="ob" data-v="3">${ic("chevL")}Back</button><div class="row"><button class="btn" data-act="obdone" data-v="0">Skip, browse first</button><button class="btn primary" data-act="obdone" data-v="1">Send code & finish</button></div></div>`;
@@ -245,7 +251,8 @@
 
   // ---------- DISCOVER ----------
   function filteredEvents() {
-    let list = EVENTS.filter((e) => !e.past);
+    let list = EVENTS.filter((e) => !e.past && !e.pending);
+    if (S.search) list = list.filter(e => (e.title + " " + TOPICS[e.topic].label + " " + calById(e.cal).name).toLowerCase().includes(S.search.toLowerCase()));
     if (S.topic !== "all") list = list.filter((e) => e.topic === S.topic);
     if (S.fmt === "recorded") list = list.filter((e) => e.recorded);
     if (S.fmt === "live") list = list.filter((e) => !e.recorded);
@@ -255,27 +262,14 @@
     return list.sort((a, b) => evDate(a) - evDate(b));
   }
   function filteredScholarships() {
-    let list = SCHOLARSHIPS.slice();
+    let list = SCHOLARSHIPS.filter(s => (s.name + calById(s.cal).name).toLowerCase().includes(S.search.toLowerCase()));
     if (S.forYou) list = list.filter((s) => s.tags.some((t) => STUDENT.tags.includes(t)));
     return list.sort((a, b) => dlDate(a) - dlDate(b));
   }
 
   function evCard(e, opts = {}) {
-    const d = evDate(e); const cal = calById(e.cal); const why = opts.why !== false ? whyFor(e) : [];
-    const mentors = (e.mentors || []).map(mentorById);
-    return `<a class="ev" href="#/event/${e.id}">
-      <div>
-        <div class="time">${opts.showDate ? fmtDay(d) + " · " : ""}${fmtTime(d)} ET · ${e.mins} min</div>
-        <h3>${esc(e.title)}</h3>
-        <div class="meta"><span>${logo(cal, 18)}${esc(cal.name)}</span>
-          <span>${ic("video")}${e.source === "external" ? "Online · external" : "Online"}</span>
-          ${mentors.length ? `<span>${ic("users")}${mentors.map((m) => m.name.split(" ")[0]).join(", ")}</span>` : ""}
-        </div>
-        <div class="tags">${topicPill(e.topic)}${sourcePill(e)}${e.recorded ? `<span class="pill outline">${ic("video")}Recorded</span>` : `<span class="pill outline">Live only</span>`}${e.sponsored ? `<span class="pill sponsor">Sponsored · ${esc(e.sponsor)}</span>` : ""}${S.registered.has(e.id) ? `<span class="pill t-green">${ic("check")}Going</span>` : ""}</div>
-        ${why.length ? `<div class="why">${ic("spark")}Recommended because ${esc(why.join(" and "))}</div>` : ""}
-      </div>
-      ${evCover(e)}
-    </a>`;
+    const c = calById(e.cal), d = evDate(e);
+    return `<a class="ev" href="#/event/${e.id}"><div><div class="time">${opts.showDate ? fmtDay(d)+' · ' : ''}${fmtTime(d)} ET <span> / ${e.mins} MIN</span></div><h3>${esc(e.title)}</h3><div class="meta event-org">${logo(c,20)}<span class="org-name">${esc(c.name)}</span><span title="Verified organization">${ic('shield')}</span></div><div class="event-foot">${typeTag(e.type)}<span class="row">${e.source==='external'?`<span title="Hosted externally">${ic('ext')}</span>`:''}${e.recorded?`<span title="Recording included">${ic('video')}</span>`:''}${S.registered.has(e.id)?badge('Going','check','success'):''}${e.sponsored?badge('Sponsored','spark','warning'):''}</span></div></div>${evCover(e)}</a>`;
   }
 
   function miniCal() {
@@ -288,42 +282,22 @@
       const date = new Date(y, m, dd); const isT = sameDay(date, TODAY); const has = evDays.has(dd); const pick = S.pickDay && sameDay(date, S.pickDay);
       cells += `<td class="${isT ? "today" : ""} ${has ? "has" : ""}" style="position:relative">${has ? `<button data-act="pickday" data-v="${y}-${m}-${dd}" style="border:0;background:${pick ? "var(--green-bg)" : "transparent"};padding:0;border-radius:50%"><span>${dd}</span></button><i class="dot"></i>` : `<span class="${date < TODAY && !isT ? "muted" : ""}">${dd}</span>`}</td>`;
     }
-    return `<div class="card cal-mini"><div class="row between" style="margin-bottom:6px"><b style="font-size:14px">${MONTH[m]} ${y}</b><div class="row" style="gap:2px"><button class="btn ghost sm" data-act="calm" data-v="-1">${ic("chevL")}</button><button class="btn ghost sm" data-act="calm" data-v="1">${ic("chevR")}</button></div></div>
+    return `<div class="card cal-mini"><div class="row between" style="margin-bottom:6px"><b style="font-size:14px">${MONTH[m]} ${y}</b><div class="row" style="gap:2px"><button class="btn ghost sm" title="Previous month" aria-label="Previous month" data-act="calm" data-v="-1">${ic("chevL")}</button><button class="btn ghost sm" title="Next month" aria-label="Next month" data-act="calm" data-v="1">${ic("chevR")}</button></div></div>
       <table><tr>${DOW.map((d) => `<th>${d[0]}</th>`).join("")}</tr><tr>${cells}</tr></table>
       ${S.pickDay ? `<button class="btn ghost sm block" style="margin-top:6px" data-act="pickday" data-v="">Showing ${fmtDay(S.pickDay)} · clear</button>` : `<p class="xs muted" style="margin-top:6px">Dots mark days with events. Tap one to filter.</p>`}</div>`;
   }
 
   function discover() {
-    const tabs = `<div class="tabs"><button data-act="tab" data-v="events" class="${S.tab === "events" ? "on" : ""}">Events</button><button data-act="tab" data-v="scholarships" class="${S.tab === "scholarships" ? "on" : ""}">Scholarships</button></div>`;
-    const forYou = `<label class="toggle" data-act="foryou"><span class="sw ${S.forYou ? "on" : ""}"></span><span class="small strong">For you</span></label>`;
-    const head = `<div class="page-head"><div><h1>${S.tab === "events" ? "Discover" : "Scholarships"}</h1><p class="muted">${S.tab === "events" ? `Free, verified events for ${STUDENT.grade.toLowerCase()}s. Every host's identity is checked before they post.` : "Curated scholarships posted by verified hosts — each one links to an event or recording about it."}</p></div><div class="row">${tabs}</div></div>`;
-    const banner = !S.verified ? `<div class="card sunk row between" style="margin-bottom:18px"><div class="row"><span class="pill t-yellow">${ic("shield")}Not verified yet</span><span class="small ink2">You can browse everything. Verify your school email to register and ask questions.</span></div><button class="btn sm" data-act="verify">Verify now</button></div>` : "";
-    let mainCol = "";
-    if (S.tab === "events") {
-      const list = filteredEvents();
-      const filters = `<div class="row between" style="margin-bottom:16px"><div class="chips">
-        <button class="chip ${S.topic === "all" ? "on" : ""}" data-act="topic" data-v="all">All topics</button>
-        ${Object.entries(TOPICS).map(([k, t]) => `<button class="chip ${S.topic === k ? "on" : ""}" data-act="topic" data-v="${k}">${t.short}</button>`).join("")}</div>${forYou}</div>
-        <div class="row" style="margin:-4px 0 18px;gap:16px">
-          <div class="row" style="gap:6px"><span class="label">Format</span>${[["all", "Any"], ["recorded", "Has recording"], ["live", "Live only"]].map(([v, l]) => `<button class="chip ${S.fmt === v ? "on" : ""}" data-act="fmt" data-v="${v}">${l}</button>`).join("")}</div>
-          <div class="row" style="gap:6px"><span class="label">Source</span>${[["all", "All"], ["commons", "On Commons"], ["external", "External"]].map(([v, l]) => `<button class="chip ${S.src === v ? "on" : ""}" data-act="src" data-v="${v}">${l}</button>`).join("")}</div>
-        </div>`;
-      const groups = {}; list.forEach((e) => { const k = e.start.slice(0, 3).join("-"); (groups[k] = groups[k] || []).push(e); });
-      const tl = Object.keys(groups).length ? `<div class="tl">${Object.entries(groups).map(([k, evs]) => { const d = evDate(evs[0]); return `<div class="tl-day"><div class="tl-date"><b>${MON[d.getMonth()]} ${d.getDate()}</b><span>${DOWL[d.getDay()]}</span></div><div>${evs.map((e) => evCard(e)).join("")}</div></div>`; }).join("")}</div>`
-        : `<div class="empty">No events match these filters. <button class="btn sm" data-act="clearf">Clear filters</button></div>`;
-      mainCol = filters + tl + note("<b>Feed rules (from the whiteboard).</b> Every card shows who hosts it, whether it's on Commons or external, if it's recorded, and if it's sponsored. Sponsors buy a labeled slot, never a better ranking; at most ~1 in 5 items is sponsored. Recommendations explain themselves ('because you're first-gen') — D.C. #3 and #4.");
-    } else {
-      const list = filteredScholarships();
-      const byMonth = {}; list.forEach((s) => { const k = MONTH[s.deadline[1]]; (byMonth[k] = byMonth[k] || []).push(s); });
-      mainCol = `<div class="row between" style="margin-bottom:16px"><span class="small muted">Sorted by deadline · ${list.length} scholarships</span>${forYou}</div>` +
-        (list.length ? Object.entries(byMonth).map(([mo, arr]) => `<p class="section-title" style="margin-top:6px">Due in ${mo}</p>${arr.map(schRow).join("")}<div style="height:18px"></div>`).join("") : `<div class="empty">Nothing matches "For you" yet.</div>`) +
-        note("<b>Scholarships, but not an aggregator.</b> The Submission cut a scholarship aggregator (crowded, not our differentiator). This tab only lists scholarships a verified host has posted alongside an event — so every one comes with a person who explains it (an info session or a recording). Hosts enter the requirements once when they create the event.");
-    }
-    const side = `<div class="stack sticky">${S.tab === "events" ? miniCal() : ""}
-      <div class="card"><p class="section-title">Calendars you follow</p><div class="stack-s">${[...S.following].map(calById).map((c) => `<a class="org" href="#/calendar/${c.id}">${logo(c, 30)}<div><div class="nm" style="font-size:13.5px">${esc(c.name)}</div><div class="sub">${EVENTS.filter((e) => e.cal === c.id && !e.past).length} upcoming</div></div></a>`).join("") || `<p class="small muted">None yet.</p>`}</div><a class="btn sm block" style="margin-top:12px" href="#/calendars">Browse calendars</a></div>
-      <div class="card flat"><div class="row between"><b class="small">${ic("video")} Missed one?</b><a class="small link" href="#/recordings">Recordings</a></div><p class="small muted" style="margin-top:4px">${EVENTS.filter((e) => e.past && !e.noRecordingYet).length} past events have recordings and 1-minute summaries.</p></div>
-    </div>`;
-    return head + banner + `<div class="grid2"><div>${mainCol}</div>${side}</div>`;
+    const events = S.tab === 'events', list = events ? filteredEvents() : filteredScholarships();
+    const select = (key,label,options) => `<label class="compact-select"><span class="sr-only">${label}</span><select data-filter="${key}">${options.map(([v,l])=>`<option value="${v}" ${S[key]===v?'selected':''}>${l}</option>`).join('')}</select></label>`;
+    const active = S.topic!=='all'||S.fmt!=='all'||S.src!=='all'||S.pickDay||S.search||S.forYou;
+    return `<section class="feed-heading"><div><p class="eyebrow">YOUR NEXT CHAPTER</p><h1>A little guidance.<br>A world of possibility.</h1><p class="muted">Find your people, your answers, and your next step.</p></div><div class="heading-art" aria-hidden="true"><div></div><i></i><b>GROW, TOGETHER.</b></div></section>
+    <div class="grid2"><section><div class="feed-toolbar"><div class="tabs" aria-label="Discover view"><button data-act="tab" data-v="events" aria-pressed="${events}" class="${events?'on':''}">${ic('cal')} Events</button><button data-act="tab" data-v="scholarships" aria-pressed="${!events}" class="${!events?'on':''}">${ic('award')} Opportunities</button></div><button class="icon-btn ${S.forYou?'selected':''}" data-act="foryou" aria-pressed="${S.forYou}" aria-label="Recommended for you" title="Recommended for you">${ic('spark')}</button></div>
+    <div class="search-box">${ic('search')}<input id="feedSearch" aria-label="Search events or opportunities" placeholder="${events?'Search events, topics, or organizations':'Search opportunities or organizations'}" value="${esc(S.search)}"></div>
+    <div class="filterbar">${events?select('topic','Topic',[['all','All topics'],...Object.entries(TOPICS).map(([k,t])=>[k,t.short])])+select('fmt','Recording',[['all','Any format'],['recorded','Recorded'],['live','Live only']])+select('src','Location',[['all','All locations'],['commons','On Commons'],['external','External']]):'<span class="small muted">Application deadlines, soonest first</span>'}${active?'<button class="btn ghost sm" data-act="clearf">Reset</button>':''}</div>
+    <div class="results-meta"><span>${list.length} ${events?'events':'opportunities'}${S.pickDay?' · '+fmtDay(S.pickDay):''}</span><span>${S.forYou?'FOR YOU':'EXPLORE ALL'}</span></div>
+    ${list.length?list.map(x=>events?evCard(x,{showDate:true}):schRow(x)).join(''):'<div class="empty"><h3>No matches yet.</h3><p>Try another search or reset your filters.</p><button class="btn" data-act="clearf">Reset filters</button></div>'}</section>
+    <aside class="stack">${!S.verified?`<a href="#/verify" class="verify-banner">${ic('shield')}<div><b>Make yourself at home.</b><p>Verify to RSVP and ask questions.</p></div>${ic('chevR')}</a>`:''}${miniCal()}<div class="host-sidebar"><div class="row between"><h3>Following</h3><a class="icon-btn" href="#/calendars" title="Explore organizations" aria-label="Explore organizations">${ic('plus')}</a></div>${[...S.following].map(calById).map(c=>`<a class="org host-mini" href="#/calendar/${c.id}">${logo(c,36)}<div><b>${esc(c.name)}</b><div class="sub">${EVENTS.filter(e=>e.cal===c.id&&!e.past).length} upcoming events</div></div></a>`).join('')}<a class="text-link" href="#/calendars">Explore organizations ${ic('chevR')}</a></div><a class="resource-link" href="#/recordings">${ic('play')}<div><b>On your own time</b><p>Recordings & takeaways</p></div>${ic('chevR')}</a></aside></div>`;
   }
 
   function schRow(s) {
@@ -334,7 +308,7 @@
     return `<a class="sch" href="#/scholarship/${s.id}">
       <div class="due"><small>${MON[d.getMonth()]}</small><b>${d.getDate()}</b></div>
       <div><h3>${esc(s.name)}</h3><div class="meta row" style="gap:10px;margin-top:4px;font-size:13px;color:var(--muted)"><span class="row" style="gap:6px">${logo(cal, 18)}${esc(cal.name)}</span><span>${s.essays.length} essay${s.essays.length === 1 ? "" : "s"} · ${s.recs.reduce((a, r) => a + r.n, 0)} rec${s.recs.reduce((a, r) => a + r.n, 0) === 1 ? "" : "s"}</span><span>${left} days left</span></div>
-        <div class="row" style="gap:6px;margin-top:8px">${s.sponsoredBy ? `<span class="pill sponsor">Sponsored · ${esc(s.sponsoredBy)}</span>` : ""}${nextEv ? `<span class="pill t-blue">${ic("cal")}Info session ${MON[evDate(nextEv).getMonth()]} ${evDate(nextEv).getDate()}</span>` : ""}${rec ? `<span class="pill outline">${ic("video")}Recording</span>` : ""}${S.saved.has(s.id) ? `<span class="pill t-green">${ic("check")}Saved</span>` : ""}</div>
+        <div class="row" style="gap:6px;margin-top:8px">${s.sponsoredBy ? `${badge("Sponsored · "+s.sponsoredBy,"spark","warning")}` : ""}${nextEv ? `<span class="pill t-blue">${ic("cal")}Info session ${MON[evDate(nextEv).getMonth()]} ${evDate(nextEv).getDate()}</span>` : ""}${rec ? `<span class="pill outline">${ic("video")}Recording</span>` : ""}${S.saved.has(s.id) ? `<span class="pill t-green">${ic("check")}Saved</span>` : ""}</div>
         ${match.length ? `<div class="why">${ic("spark")}Likely a fit: ${esc(match.join(", "))}</div>` : ""}</div>
       <div class="amt">${esc(s.award)}</div></a>`;
   }
@@ -346,18 +320,18 @@
     const going = S.registered.has(e.id); const isHost = S.role !== "student";
     const hasRec = e.past && !e.noRecordingYet;
     let reg;
-    if (e.past) reg = hasRec ? `<div class="reg"><div class="reg-head">Recording available</div><div class="reg-body"><p class="small ink2">This event happened on ${fmtDay(d)}. Watch the recording or read the summary below.</p><a class="btn primary block" style="margin-top:12px" href="#rec">${ic("play")}Watch recording</a></div></div>` : `<div class="reg"><div class="reg-head">Past event</div><div class="reg-body"><p class="small muted">The host hasn't posted a recording yet. Follow ${esc(cal.name)} to get notified.</p></div></div>`;
+    if (e.past) reg = hasRec ? `<div class="reg"><div class="reg-head">Recording available</div><div class="reg-body"><p class="small ink2">This event happened on ${fmtDay(d)}. Watch the recording or read the summary below.</p><a class="btn primary block" style="margin-top:12px" href="#/event/${e.id}" data-act="showrec">${ic("play")}Watch recording</a></div></div>` : `<div class="reg"><div class="reg-head">Past event</div><div class="reg-body"><p class="small muted">The host hasn't posted a recording yet. Follow ${esc(cal.name)} to get notified.</p></div></div>`;
     else if (going) reg = `<div class="reg"><div class="reg-head" style="background:var(--green-bg);color:var(--green)">${ic("check")} You're registered</div><div class="reg-body stack-s">
         <p class="small ink2">We'll email the join link a day before and an hour before.${e.recorded ? " Can't make it? The recording will be here afterward." : ""}</p>
         <div class="row"><button class="btn sm" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button><button class="btn sm" data-act="invite" data-v="${e.id}">${ic("link")}Invite a friend</button><button class="btn sm ghost" data-act="unreg" data-v="${e.id}">Cancel</button></div>
         <p class="xs muted">Your invite link is tracked so the host can see referrals — no personal info is shared.</p></div></div>`;
     else if (e.source === "external") reg = `<div class="reg"><div class="reg-head">Registration on the host's site</div><div class="reg-body"><p class="small ink2">${esc(cal.name)} runs this event on their own site. We verified the host; registration happens there.</p><button class="btn primary block" style="margin-top:12px" data-act="extreg" data-v="${e.id}">Register on ${esc(e.externalUrl.split("/")[0])} ${ic("ext")}</button><button class="btn block" style="margin-top:8px" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button></div></div>`;
-    else reg = `<div class="reg"><div class="reg-head">Registration</div><div class="reg-body"><p class="small ink2">Free. Join online from any device.${e.recorded ? " Recorded for anyone who can't attend live." : ""}</p><button class="btn primary block" style="margin-top:12px" data-act="reg" data-v="${e.id}">${isHost ? "Register (student view)" : "Register"}</button><p class="xs muted" style="margin-top:8px">${e.going} students going</p></div></div>`;
+    else reg = `<div class="reg"><div class="reg-head">Registration</div><div class="reg-body"><p class="small ink2">Free. Join online from any device.${e.recorded ? " Recorded for anyone who can't attend live." : ""}</p><button class="btn primary block" style="margin-top:12px" data-act="reg" data-v="${e.id}">${isHost ? "Register (student view)" : "RSVP · free"}</button><p class="xs muted" style="margin-top:8px">${e.going} students going</p></div></div>`;
 
     const rec = e.past && hasRec ? `<div id="rec" class="stack"><div class="player">${evCover(e).replace('class="cover"', 'class="cover" style="position:absolute;inset:0;opacity:.18;border-radius:0;aspect-ratio:auto;height:100%"')}<span class="playbtn">${ic("play")}</span><div class="bar-ui"><span>20:14</span><i></i><span>${e.mins}:00</span></div></div>
         <div class="card"><h3>Summary</h3><p class="xs muted" style="margin:2px 0 10px">Written by the host · ${(e.views || 0).toLocaleString()} views</p><ul class="prose" style="margin:0;padding-left:18px">${(S.uploads[e.id] ? S.uploads[e.id].summary : e.summary).map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul></div></div>` : "";
 
-    const verifyBox = `<div class="trust"><h4>${ic("shield")}How this host was verified</h4><ul><li>${esc(cal.verify)}</li>${mentors.length ? `<li>Mentors verified individually and completed minor-safety training</li>` : ""}<li>${e.sponsored ? `Sponsored by ${esc(e.sponsor)} — sponsor segment is last and labeled` : "No sponsor · nothing to sell"}</li><li>Group event · no private messaging with attendees</li></ul></div>`;
+    const verifyBox = `<details class="trust"><summary>${ic("shield")} Verified organization · trust details</summary><ul><li>${esc(cal.verify)}</li>${mentors.length ? `<li>Mentors verified individually and completed minor-safety training</li>` : ""}<li>${e.sponsored ? `Sponsored by ${esc(e.sponsor)} — sponsor segment is last and labeled` : "No sponsor · nothing to sell"}</li><li>Group event · no private messaging with attendees</li></ul></details>`;
 
     return `<div class="ed">
       <div class="ed-left stack">${evCover(e)}
@@ -367,7 +341,7 @@
         <div class="small muted">${ic("users")} ${e.going} going${e.views ? ` · ${e.views.toLocaleString()} recording views` : ""}</div>
       </div>
       <div class="stack" style="gap:20px">
-        <div class="row" style="gap:6px">${topicPill(e.topic)}<span class="pill outline">${esc(e.type)}</span>${sourcePill(e)}${e.sponsored ? `<span class="pill sponsor">Sponsored · ${esc(e.sponsor)}</span>` : ""}</div>
+        <div class="row" style="gap:6px">${topicPill(e.topic)}${typeTag(e.type)}${sourcePill(e)}${e.sponsored ? `${badge("Sponsored · "+e.sponsor,"spark","warning")}` : ""}</div>
         <h1>${esc(e.title)}</h1>
         <div class="stack-s" style="gap:12px">
           <div class="fact"><span class="ic date"><small>${MON[d.getMonth()]}</small><b>${d.getDate()}</b></span><div><b>${fmtLongDay(d)}</b><div class="small muted">${fmtTime(d)} – ${fmtTime(endTime(e))} ET</div></div></div>
@@ -376,8 +350,9 @@
         ${rec || reg}
         ${verifyBox}
         <div><h3>About this event</h3><div class="prose" style="margin-top:8px"><p>${esc(e.about)}</p></div></div>
-        ${sch ? `<a class="card row between" href="#/scholarship/${sch.id}"><div class="row">${ic("award")}<div><p class="label">Scholarship discussed</p><b>${esc(sch.name)}</b><div class="small muted">${esc(sch.award)} · due ${MON[sch.deadline[1]]} ${sch.deadline[2]}</div></div></div><span class="btn sm">See requirements ${ic("chevR")}</span></a>` : ""}
-        ${!e.past && e.source !== "external" ? `<div class="card flat"><h3>Send a question ahead of time</h3><p class="small muted" style="margin:4px 0 10px">The host picks questions to answer live. Questions are screened for personal info first.</p><div class="row"><input class="input" style="flex:1" placeholder="e.g. Does applying for aid hurt my chances?" id="preq"><button class="btn" data-act="preq">Submit</button></div></div>` : ""}
+        ${sch ? `<section class="card cheat-sheet"><p class="eyebrow">YOUR CHEAT SHEET</p><div class="row between"><div><h3>${esc(sch.name)}</h3><p class="small muted">${esc(sch.award)} · due ${MON[sch.deadline[1]]} ${sch.deadline[2]}</p></div><a class="btn" href="https://${esc(sch.url)}" target="_blank" rel="noopener noreferrer">Apply ${ic("ext")}</a></div><div class="row between" style="margin-top:16px"><span class="small">${sch.essays.length} essays · ${sch.recs.reduce((n,r)=>n+r.n,0)} recommendations · ${sch.docs.length} documents</span><a class="text-link" href="#/scholarship/${sch.id}">View requirements ${ic("chevR")}</a></div></section>` : ""}
+        ${!e.past && e.source !== "external" ? `<div class="card flat"><h3>Send a question ahead of time</h3><p class="small muted" style="margin:4px 0 10px">The host picks questions to answer live. Questions are reviewed before sharing.</p><div class="row"><input class="input" style="flex:1" placeholder="e.g. Does applying for aid hurt my chances?" id="preq" aria-label="Question for the event"><button class="btn" data-act="preq" data-v="${e.id}">Submit</button></div></div>` : ""}
+        ${S.pending.filter(q=>q.event===e.id).map(q=>`<div class="card"><p>${esc(q.q)}</p><span class="small muted">${ic("clock")} Awaiting review · only visible to you</span></div>`).join("")}
         ${note("<b>Trust layer on every event</b> (Chris's 'Open Door' feature the team wanted to keep): who's hosting, how they were verified, and whether it's sponsored are all visible before you register. Recordings + summaries serve students whose jobs or family commitments block live attendance.")}
       </div></div>`;
   }
@@ -392,11 +367,11 @@
     const evs = EVENTS.filter((e) => e.scholarship === s.id).sort((a, b) => evDate(a) - evDate(b));
     const up = evs.filter((e) => !e.past); const recs = evs.filter((e) => e.past && !e.noRecordingYet);
     const fit = s.tags.filter((t) => STUDENT.tags.includes(t));
-    const row = ([k, label, sub]) => `<div class="check"><span class="box ${checks.has(k) ? "on" : ""}" data-act="chk" data-s="${s.id}" data-v="${k}">${ic("check")}</span><div style="flex:1"><div style="font-size:14.5px;${checks.has(k) ? "text-decoration:line-through;color:var(--muted)" : ""}">${esc(label)}</div><div class="xs muted">${esc(sub)}</div></div></div>`;
-    return `<a class="small muted" href="#/discover" data-act="tab" data-v="scholarships">${ic("chevL").replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px"')} All scholarships</a>
+    const row = ([k, label, sub]) => `<div class="check"><button class="box ${checks.has(k) ? "on" : ""}" aria-label="${esc(label)}" aria-pressed="${checks.has(k)}" data-act="chk" data-s="${s.id}" data-v="${k}">${ic("check")}</button><div style="flex:1"><div style="font-size:14.5px;${checks.has(k) ? "text-decoration:line-through;color:var(--muted)" : ""}">${esc(label)}</div><div class="xs muted">${esc(sub)}</div></div></div>`;
+    return `<a class="small muted" href="#/discover" data-act="tab" data-v="scholarships">${ic("chevL").replace("<svg", '<svg style="width:14px;height:14px;vertical-align:-2px"')} All opportunities</a>
     <div class="grid2" style="margin-top:14px">
       <div class="stack" style="gap:20px">
-        <div class="row" style="gap:6px"><span class="pill t-green">${ic("award")}Scholarship</span>${s.sponsoredBy ? `<span class="pill sponsor">Sponsored · ${esc(s.sponsoredBy)}</span>` : ""}<span class="pill outline">${esc(s.grade)}</span></div>
+        <div class="row" style="gap:6px"><span class="pill t-green">${ic("award")}Scholarship</span>${s.sponsoredBy ? `${badge("Sponsored · "+s.sponsoredBy,"spark","warning")}` : ""}<span class="pill outline">${esc(s.grade)}</span></div>
         <h1>${esc(s.name)}</h1>
         <div class="row" style="gap:24px"><div><p class="label">Award</p><b>${esc(s.award)}</b></div><div><p class="label">Deadline</p><b>${fmtLongDay(d)}, ${d.getFullYear()}</b></div><div><p class="label">Competitiveness</p><b>${esc(s.applicants)}</b></div></div>
         <div class="card"><h3>Who can apply</h3><ul class="prose" style="margin:8px 0 0;padding-left:18px">${s.eligibility.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -404,7 +379,7 @@
         <div class="card"><div class="row between"><h3>What you'll need</h3><span class="small muted">${done} of ${items.length} done</span></div><div class="progress" style="margin:10px 0 6px"><i style="width:${items.length ? (done / items.length) * 100 : 0}%"></i></div>
           <div>${items.map(row).join("") || `<p class="small muted">No essays or documents — just the online form.</p>`}</div>
           <p class="xs muted" style="margin-top:8px">Your checklist is private. We don't store your essays — write them wherever you already do.</p></div>
-        <div class="card"><h3>Hear about it from the host</h3><p class="small muted" style="margin:2px 0 12px">Every scholarship on Commons comes with someone who explains it.</p>
+        <div class="card"><h3>Meet the organization</h3><p class="small muted" style="margin:2px 0 12px">Every scholarship on Commons comes with someone who explains it.</p>
           <div class="stack-s">${up.map((e) => `<a class="card flat row between" style="padding:12px" href="#/event/${e.id}"><div class="row">${ic("cal")}<div><b class="small">${esc(e.title)}</b><div class="xs muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ET · ${esc(e.type)}</div></div></div><span class="pill t-blue">Upcoming</span></a>`).join("")}
           ${recs.map((e) => `<a class="card flat row between" style="padding:12px" href="#/event/${e.id}"><div class="row">${ic("video")}<div><b class="small">${esc(e.title)}</b><div class="xs muted">Recorded ${fmtDay(evDate(e))} · ${(e.views || 0).toLocaleString()} views</div></div></div><span class="pill outline">Recording</span></a>`).join("")}
           ${!up.length && !recs.length ? `<p class="small muted">No events yet.</p>` : ""}</div></div>
@@ -412,7 +387,7 @@
       </div>
       <div class="stack sticky">
         <div class="card"><p class="label">Time left</p><div class="countdown">${left} days</div><p class="small muted">Due ${MON[d.getMonth()]} ${d.getDate()} at 11:59 PM</p>
-          <a class="btn primary block" style="margin-top:14px" data-act="apply" data-v="${s.id}">Apply on official site ${ic("ext")}</a>
+          <a class="btn primary block apply-cta" style="margin-top:14px" href="https://${esc(s.url)}" target="_blank" rel="noopener noreferrer">Apply on official site ${ic("ext")}</a>
           <button class="btn block" style="margin-top:8px" data-act="save" data-v="${s.id}">${S.saved.has(s.id) ? ic("check") + "Saved · reminders on" : ic("bell") + "Save + remind me"}</button>
           <p class="xs muted" style="margin-top:8px">Reminders 2 weeks and 3 days before. Rec-letter nudge 4 weeks before.</p></div>
         <div class="card"><p class="section-title">Posted by</p><a class="org" href="#/calendar/${cal.id}">${logo(cal)}<div><div class="nm">${esc(cal.name)}</div><div class="sub">${esc(cal.kind)}</div></div></a><div class="trust" style="margin-top:12px;padding:10px 12px"><h4 style="font-size:12.5px">${ic("shield")}${esc(cal.verify)}</h4></div></div>
@@ -422,9 +397,12 @@
 
   // ---------- CALENDARS ----------
   function calendars() {
-    return `<div class="page-head"><div><h1>Calendars</h1><p class="muted">Follow a calendar to see its events first and get an email when it posts something new.</p></div></div>
-    <div class="cols3">${CALENDARS.map((c) => `<div class="card stack-s"><a class="org" href="#/calendar/${c.id}">${logo(c, 44)}<div><div class="nm">${esc(c.name)}</div><div class="sub">${esc(c.kind)}</div></div></a><p class="small ink2">${esc(c.blurb)}</p><div class="row between" style="margin-top:4px">${verifiedMark(c.id === "commons" ? "Commons team" : "Verified host")}<button class="btn sm ${S.following.has(c.id) ? "" : "primary"}" data-act="follow" data-v="${c.id}">${S.following.has(c.id) ? "Following" : "Follow"}</button></div></div>`).join("")}</div>`;
+    const list=CALENDARS.filter(c=>(S.orgType==="all" || ORG_DETAILS[c.id]?.type===S.orgType) && (c.name+" "+c.kind+" "+c.blurb).toLowerCase().includes(S.orgSearch.toLowerCase()));
+    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div></div>
+    <div class="org-filters"><div class="search-box">${ic("search")}<input id="orgSearch" aria-label="Search organizations" placeholder="Search organizations or programs" value="${esc(S.orgSearch)}"></div><label class="compact-select"><span class="sr-only">Organization type</span><select data-filter="orgType"><option value="all">All organization types</option>${Object.entries(ORG_TYPES).map(([k,v])=>`<option value="${k}" ${S.orgType===k?'selected':''}>${v}</option>`).join('')}</select></label>${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
+    <p class="results-meta" role="status">${list.length} organization${list.length===1?'':'s'}</p><div class="host-board">${list.map(c=>`<article class="host-card"><a href="#/calendar/${c.id}"><div class="org-cover">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div><div class="org-card-body"><div class="row between">${logo(c,44)}<span class="org-verified" title="${esc(c.verify)}">${badge('Verified','shield','success')}</span></div><p class="eyebrow">${esc(c.kind)}</p><h2>${esc(c.name)}</h2><p class="muted small">${esc(c.blurb)}</p><div class="host-counts"><span>${EVENTS.filter(e=>e.cal===c.id&&!e.past).length} events</span><span>${SCHOLARSHIPS.filter(s=>s.cal===c.id).length} opportunities</span>${ic('chevR')}</div></div></a><div class="org-card-footer"><button class="btn block ${S.following.has(c.id)?'':'primary'}" data-act="follow" data-v="${c.id}">${ic(S.following.has(c.id)?'check':'plus')}${S.following.has(c.id)?'Following':'Follow organization'}</button></div></article>`).join('')}</div>${!list.length?'<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p><button class="btn" data-act="clearorg">Reset filters</button></div>':''}`;
   }
+
   function calendarPage(id) {
     const c = calById(id); if (!c) return `<div class="empty">Not found.</div>`;
     const [bg, fg, ac] = TONES[c.tone] || TONES.ink;
@@ -432,13 +410,13 @@
     const past = EVENTS.filter((e) => e.cal === id && e.past);
     const sch = SCHOLARSHIPS.filter((s) => s.cal === id);
     const own = S.role === "org" && id === ORG.cal;
-    return `<div style="height:150px;border-radius:18px;background:${bg};position:relative;overflow:hidden"><svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="340" cy="140" r="90" fill="${ac}"/><circle cx="60" cy="20" r="40" fill="${fg}" opacity=".15"/></svg></div>
-      <div class="row between" style="margin:-30px 0 20px 20px;align-items:flex-end;position:relative">${logo(c, 78).replace('class="logo"', 'class="logo" style="border:4px solid var(--bg);border-radius:20px"')}<div class="row" style="margin-right:4px">${own ? `<a class="btn" href="#/host/create">${ic("plus")}Create event</a>` : S.role === "student" ? `<button class="btn ${S.following.has(id) ? "" : "primary"}" data-act="follow" data-v="${id}">${S.following.has(id) ? "Following" : "Follow"}</button>` : ""}</div></div>
+    return `<div class="partner-banner">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div>
+      <div class="partner-identity"><div class="partner-avatar">${logo(c,72)}</div><div>${own ? `<a class="btn" href="#/host/create">${ic("plus")}Create event</a>` : S.role === "student" ? `<button class="btn ${S.following.has(id)?'':'primary'}" data-act="follow" data-v="${id}">${ic(S.following.has(id)?'check':'plus')}${S.following.has(id)?'Following':'Follow organization'}</button>` : ''}</div></div>
       <div class="grid2"><div class="stack" style="gap:20px"><div><h1>${esc(c.name)}</h1><p class="ink2" style="margin-top:6px">${esc(c.blurb)}</p><div class="row" style="margin-top:10px">${verifiedMark(c.verify)}<span class="small muted">· ${c.followers.toLocaleString()} followers</span></div></div>
         <div><p class="section-title">Upcoming</p>${up.length ? up.map((e) => evCard(e, { showDate: true, why: false })).join("") : `<div class="empty">No upcoming events.</div>`}</div>
         ${past.length ? `<div><p class="section-title">Recordings</p><div class="cols2">${past.map(recCard).join("")}</div></div>` : ""}
-      </div><div class="stack sticky">${sch.length ? `<div class="card"><p class="section-title">Scholarships from this host</p><div class="stack-s">${sch.map((s) => `<a class="row between" href="#/scholarship/${s.id}"><span><b class="small">${esc(s.name)}</b><br><span class="xs muted">Due ${MON[s.deadline[1]]} ${s.deadline[2]}</span></span>${ic("chevR").replace("<svg", '<svg style="width:16px"')}</a>`).join("")}</div></div>` : ""}
-        <div class="card flat"><p class="section-title">About this host</p><p class="small ink2">${esc(c.kind)}</p><p class="small muted" style="margin-top:6px">${esc(c.verify)}</p></div></div></div>`;
+      </div><div class="stack sticky">${sch.length ? `<div class="card"><p class="section-title">Opportunities</p><div class="stack-s">${sch.map((s) => `<a class="row between" href="#/scholarship/${s.id}"><span><b class="small">${esc(s.name)}</b><br><span class="xs muted">Due ${MON[s.deadline[1]]} ${s.deadline[2]}</span></span>${ic("chevR").replace("<svg", '<svg style="width:16px"')}</a>`).join("")}</div></div>` : ""}
+        <div class="card flat"><p class="section-title">About this organization</p><p class="small ink2">${esc(c.kind)}</p><p class="small muted" style="margin-top:6px">${esc(c.verify)}</p></div></div></div>`;
   }
 
   // ---------- MY EVENTS ----------
@@ -464,31 +442,28 @@
   }
 
   // ---------- ASK A MENTOR ----------
+  function questionComposer(parent = '') {
+    return `<details class="card composer" ${S.askAbout?'open':''}><summary>${ic('plus')} Ask a ${parent?'follow-up':'question'}</summary><div class="stack"><label class="field">Topic<select class="input" id="askTopic">${Object.entries(TOPICS).map(([k,t])=>`<option value="${k}">${t.short}</option>`).join('')}</select></label><label class="field">Your question<textarea class="input" id="askQ" placeholder="What's on your mind?">${S.askAbout?'About '+esc(schById(S.askAbout).name)+': ':''}</textarea></label><p class="small muted">Reviewed before posting. Flagged questions go to a human reviewer.</p><button class="btn primary" data-act="ask" data-v="${parent}">Submit for review</button></div></details>`;
+  }
   function ask() {
-    const pre = S.askAbout ? schById(S.askAbout) : null; S.askAbout = null;
-    let lib = QA.slice();
-    if (S.qaTopic !== "all") lib = lib.filter((q) => q.topic === S.qaTopic);
-    if (S.qaSearch) lib = lib.filter((q) => (q.q + " " + q.a).toLowerCase().includes(S.qaSearch.toLowerCase()));
-    return `<div class="page-head"><div><h1>Ask a Mentor</h1><p class="muted">Send a question to a pool of verified college students and grads. Answers are public so everyone learns.</p></div></div>
-    <div class="grid2"><div class="stack" style="gap:24px">
-      <div class="card"><h3>Ask a question</h3>
-        <div class="stack" style="margin-top:12px"><label class="field"><span>Topic</span><select class="input" id="askTopic">${Object.entries(TOPICS).map(([k, t]) => `<option value="${k}" ${pre && k === "aid" ? "selected" : ""}>${t.label}</option>`).join("")}</select></label>
-        <label class="field"><span>Your question</span><textarea class="input" id="askQ" placeholder="e.g. How do I ask a teacher for a recommendation if I'm shy?">${pre ? esc(`About the ${pre.name}: `) : ""}</textarea></label>
-        <p class="hint">${ic("shield").replace("<svg", '<svg style="width:13px;height:13px;vertical-align:-2px"')} Don't include your name, school, or contact info — our filter removes it before a mentor sees your question. You'll show up as "${STUDENT.grade} · ${STUDENT.city.split(", ")[1]}".</p>
-        <div class="row between"><span class="xs muted">No "chance me" or profile-ranking posts.</span><button class="btn primary" data-act="ask">Send to mentors</button></div></div></div>
-      <div><div class="row between" style="margin-bottom:12px"><p class="section-title" style="margin:0">Answered questions · ${QA.length}</p><div class="row" style="position:relative"><input class="input" style="width:230px;padding-left:32px" placeholder="Search answers" value="${esc(S.qaSearch)}" id="qaSearch">${ic("search").replace("<svg", '<svg style="position:absolute;left:10px;width:15px;height:15px;color:var(--muted)"')}</div></div>
-        <div class="chips" style="margin-bottom:14px"><button class="chip ${S.qaTopic === "all" ? "on" : ""}" data-act="qatopic" data-v="all">All</button>${Object.entries(TOPICS).map(([k, t]) => `<button class="chip ${S.qaTopic === k ? "on" : ""}" data-act="qatopic" data-v="${k}">${t.short}</button>`).join("")}</div>
-        ${lib.length ? lib.map(qaCard).join("") : `<div class="empty">No answers match. Ask it above!</div>`}</div>
-    </div>
-    <div class="stack sticky">
-      <div class="card"><h3>How the board works</h3><div class="status" style="margin-top:12px">${[["You ask", "Anonymous to mentors: just grade and state"], ["Screened", "Auto-filter for personal info; flagged ones get human review"], ["A verified mentor answers", "From a pool — not a person you pick"], ["Answer goes public", "Searchable for every student"]].map(([a, b], i) => `<div class="st done"><span class="n">${ic("check")}</span><div><b class="small">${a}</b><div class="xs muted">${b}</div></div></div>`).join("")}</div></div>
-      <div class="card flat"><p class="section-title">On the board this week</p><div class="stack-s">${MENTORS.map((m) => `<div class="org">${avatar(m, 28)}<div><div class="nm" style="font-size:13px">${esc(m.name)}</div><div class="sub">${esc(m.school)} · ${m.answers} answers</div></div></div>`).join("")}</div></div>
-      ${note("<b>No DMs, by design</b> — D.C. #5. Many students are minors and mentors are adults, so questions go to a pool, answers are public, and there's no way to message a mentor privately. Students who want 1:1 mentoring are referred to established programs.")}
-    </div></div>`;
+    const lib = QA.filter(q=>(S.qaTopic==='all'||q.topic===S.qaTopic)&&(q.q+' '+(q.a||'')).toLowerCase().includes(S.qaSearch.toLowerCase()));
+    return `<div class="page-head"><div><p class="eyebrow">YOU DON'T HAVE TO FIGURE IT OUT ALONE</p><h1>Ask the community.</h1><p class="muted">Real questions. Answers from verified mentors and advisors.</p></div></div><div class="grid2"><section class="stack">${questionComposer()}<div class="search-box">${ic('search')}<input id="qaSearch" aria-label="Search discussions" placeholder="Search discussions" value="${esc(S.qaSearch)}"></div><label class="compact-select"><span class="sr-only">Discussion topic</span><select data-filter="qaTopic"><option value="all">All topics</option>${Object.entries(TOPICS).map(([k,t])=>`<option value="${k}" ${S.qaTopic===k?'selected':''}>${t.short}</option>`).join('')}</select></label>${lib.map(q=>`<article class="thread-card"><div class="vote-count">${ic('msg')}<b>${q.a?1:0}</b></div><a href="#/thread/${q.id}"><div class="tag-row">${topicPill(q.topic)}${badge(q.a?"Answered":"Open question",q.a?"check":"msg",q.a?"success":"info")}</div><h3>${esc(q.q)}</h3><p class="small muted">${esc(q.asker)} · ${q.a?'Answered by '+esc(mentorById(q.mentor).name):'Waiting for a mentor'}</p></a>${ic('chevR')}</article>`).join('')||'<div class="empty">No discussions match your search.</div>'}</section><aside class="stack"><div class="card mist-card"><h3>A space to ask freely.</h3><p class="small">Every question is reviewed. Only verified mentors and advisors can answer.</p><div class="review-steps"><span>01 / Automated review</span><span>02 / Human review if flagged</span><span>03 / Shared with the community</span></div></div>${S.pending.length?`<div class="card"><h3>Your review queue</h3>${S.pending.map(q=>`<div class="pending-question"><p>${esc(q.q)}</p>${badge("In review","clock","warning")}<p class="small muted">Only you can see this.</p></div>`).join('')}</div>`:''}<div class="card"><p class="eyebrow">HERE TO HELP</p>${MENTORS.map(m=>`<div class="org host-mini">${avatar(m,32)}<div><b>${esc(m.name)} ${ic('shield')}</b><div class="sub">${esc(m.school)}</div></div></div>`).join('')}</div></aside></div>`;
   }
   function qaCard(q) {
     const m = mentorById(q.mentor);
-    return `<div class="qa"><div class="row between">${topicPill(q.topic)}<span class="xs muted">${esc(q.asker)} · ${esc(q.when)}</span></div><div class="q">${esc(q.q)}</div><div class="ans"><div class="org" style="margin-bottom:6px">${avatar(m, 22)}<span class="small"><b>${esc(m.name)}</b> · ${esc(m.school)}, ${esc(m.year)} ${verifiedMark(m.via)}</span></div>${esc(q.a)}</div><div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="helpful" data-v="${q.id}">${ic("check")}Helpful · ${q.helpful}</button><button class="btn sm ghost" data-act="report">${ic("flag")}Report</button></div></div>`;
+    return `<article class="qa"><h3><a href="#/thread/${q.id}">${esc(q.q)}</a></h3>${m?`<div class="ans"><div class="org">${avatar(m,32)}<div><b>${esc(m.name)}</b><p class="small muted">Verified ${m.id==='marcus'?'advisor':'mentor'} · ${esc(m.school)}</p></div>${ic('shield')}</div><p>${esc(q.a)}</p></div>`:'<p class="muted">Waiting for a verified mentor.</p>'}</article>`;
+  }
+  function thread(id) {
+    const q=QA.find(q=>q.id===id); if(!q) return '<div class="empty">Discussion not found.</div>';
+    return `<a class="text-link" href="#/ask">${ic('chevL')} All discussions</a><div class="thread-layout"><article><div class="tag-row">${topicPill(q.topic)}${badge("Question reviewed","shield","success")}</div><h1>${esc(q.q)}</h1><p class="muted small">${esc(q.asker)} · ${esc(q.when)}</p><div class="thread-actions"><button class="btn ghost" data-act="helpful" data-v="${q.id}" aria-pressed="${S.votes.has(q.id)}">${ic('check')} Helpful · ${q.helpful}</button><button class="icon-btn" data-act="report" title="Report discussion" aria-label="Report discussion">${ic('flag')}</button></div><div class="answer-branch">${qaCard(q)}</div>${(q.followups||[]).map(f=>`<div class="followup"><p class="eyebrow">STUDENT FOLLOW-UP · REVIEWED</p><p>${esc(f.q)}</p><p class="small muted">Awaiting a verified mentor</p></div>`).join('')}${questionComposer(id)}<p class="small muted answer-policy">${ic('lock')} Answers are reserved for verified mentors and advisors.</p></article><aside class="card mist-card"><h3>Good questions help everyone.</h3><p class="small">Keep personal details private. Follow-ups are reviewed before they appear.</p><a class="text-link" href="#/ask">Explore more questions ${ic('chevR')}</a></aside></div>`;
+  }
+  function verification() {
+    const email=S.verifyMethod==='email';
+    let body;
+    if(S.verified) body=`<div class="verification-icon">${ic('check')}</div><p class="eyebrow">YOU'RE ALL SET</p><h1>Welcome to the community.</h1><p class="muted">You're verified. RSVP and ask away.</p><button class="btn primary block" data-act="verifyfinish">${S.verifyAfter?'Continue to your event':'Explore Commons'}</button><a class="text-link" href="#/onboarding">Personalize your feed ${ic('chevR')}</a>`;
+    else if(S.verifyStage==='code') body=`<div class="verification-icon">${ic('inbox')}</div><p class="eyebrow">ONE LAST STEP</p><h1>${email?'Check your school inbox.':'Confirm with your counselor.'}</h1><p class="muted">${email?'Enter the six-digit code sent to your school email.':'Enter the code your counselor provided.'}</p><label class="field">Verification code<input class="input code-input" id="verifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label><p class="small muted">Prototype: use <b>482913</b>. No email is sent.</p><p id="verifyError" class="error-text" role="alert"></p><button class="btn primary block" data-act="confirmstudent">Verify student status ${ic('chevR')}</button><button class="btn ghost" data-act="verifystart">Change verification method</button>`;
+    else body=`<div class="verification-icon">${ic('shield')}</div><p class="eyebrow">A COMMUNITY BUILT ON TRUST</p><h1>Your next chapter<br>starts with you.</h1><p class="muted">Confirm you're in high school to RSVP and ask questions.</p><div class="verification-options"><button class="opt ${email?'on':''}" data-act="verifymethod" data-v="email">${ic('inbox')}<span><b>School email</b><small>A quick verification code</small></span></button><button class="opt ${!email?'on':''}" data-act="verifymethod" data-v="counselor">${ic('users')}<span><b>Counselor confirmation</b><small>No school email needed</small></span></button></div>${email?'<label class="field">School email<input id="schoolEmail" type="email" class="input" placeholder="you@school.edu" autocomplete="email"></label>':'<p class="small muted">Ask your school counselor for a confirmation code.</p>'}<p id="verifyError" class="error-text" role="alert"></p><button class="btn primary block" data-act="sendstudent">${email?'Send verification code':'I have a counselor code'} ${ic('chevR')}</button><a class="text-link" href="#/discover">Browse for now</a><p class="small muted">${ic('lock')} Your proof stays private. No ID photo required.</p>`;
+    return `<div class="verification-page"><section class="verification-card stack">${body}</section><p class="subtitle">01 VERIFY &nbsp; / &nbsp; 02 MAKE IT YOURS &nbsp; / &nbsp; 03 EXPLORE</p></div>`;
   }
 
   // ---------- RECORDINGS ----------
@@ -687,13 +662,7 @@
   }
 
   // ---------- events (delegation) ----------
-  function verifyModal(after) {
-    modal(`<button class="modal-x" data-act="close">${ic("x")}</button><h2>Verify you're a student</h2><p class="small muted" style="margin:6px 0 16px">Quick and private. Verifying lets you register and ask mentors questions.</p>
-      <label class="field"><span>School email</span><input class="input" value="maya.t@riverside.k12.ct.us"></label>
-      <div class="row" style="margin-top:12px"><input class="input" style="width:140px;letter-spacing:4px;text-align:center" value="482 913" aria-label="Code"><span class="xs muted">Demo code pre-filled</span></div>
-      <button class="btn primary block" style="margin-top:16px" data-act="doverify" data-v="${esc(after || "")}">Verify & continue</button>
-      <p class="xs muted" style="margin-top:10px;text-align:center">No school email? Ask your counselor for a Commons code.</p>`);
-  }
+  function verifyModal(after) { S.verifyAfter = after || null; go("#/verify"); }
   function downloadIcs(evs) {
     const p = (n) => String(n).padStart(2, "0"); const f = (d) => `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`;
     const body = evs.map((e) => `BEGIN:VEVENT\nUID:${e.id}@commons.example\nDTSTART;TZID=America/New_York:${f(evDate(e))}\nDTEND;TZID=America/New_York:${f(endTime(e))}\nSUMMARY:${e.title}\nDESCRIPTION:Commons event (demo)\nEND:VEVENT`).join("\n");
@@ -703,6 +672,7 @@
   }
   function setPath(obj, path, val) { const ks = path.split("."); let o = obj; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
 
+  document.addEventListener("change", ev => { const k=ev.target.dataset.filter; if(k) { S[k]=ev.target.value; rerender(); } });
   document.addEventListener("input", (ev) => {
     const el = ev.target; const b = el.dataset && el.dataset.bind;
     if (b) {
@@ -710,6 +680,8 @@
       setPath(target, rest.join("."), el.value);
       if (root === "draft") { clearTimeout(S._pv); S._pv = setTimeout(() => { const a = document.activeElement; const sel = a && a.dataset && a.dataset.bind; const pos = a && a.selectionStart; rerender(); if (sel) { const n = document.querySelector(`[data-bind="${sel}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } } } }, 450); }
     }
+    if (el.id === "orgSearch") { S.orgSearch=el.value; clearTimeout(S._os); S._os=setTimeout(()=>{ const pos=el.selectionStart; rerender(); const n=$("#orgSearch"); if(n) { n.focus(); n.setSelectionRange(pos,pos); } },200); }
+    if (el.id === "feedSearch") { S.search=el.value; clearTimeout(S._fs); S._fs=setTimeout(()=>{ const pos=el.selectionStart; rerender(); const n=$("#feedSearch"); n.focus(); n.setSelectionRange(pos,pos); },200); }
     if (el.id === "qaSearch") { S.qaSearch = el.value; clearTimeout(S._qs); S._qs = setTimeout(() => { rerender(); const n = $("#qaSearch"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); }
   });
 
@@ -719,6 +691,15 @@
     const a = el.dataset.act, v = el.dataset.v;
     const stop = () => { ev.preventDefault(); ev.stopPropagation(); };
     switch (a) {
+      case "clearorg": S.orgType="all"; S.orgSearch=""; rerender(); break;
+      case "showrec": stop(); document.getElementById("rec")?.scrollIntoView({behavior:"smooth"}); break;
+      case "onboardcounselor": S.verifyMethod="counselor"; S.verifyStage="start"; go("#/verify"); break;
+      case "verifymethod": S.verifyMethod=v; rerender(); break;
+      case "verifystart": S.verifyStage="start"; rerender(); break;
+      case "sendstudent": { const email=$("#schoolEmail"); if(email && (!email.value.trim() || !email.checkValidity())) { $("#verifyError").textContent="Enter a valid school email address."; break; } S.verifyStage="code"; rerender(); break; }
+      case "confirmstudent": if($("#verifyCode").value!=="482913") { $("#verifyError").textContent="That code doesn't match. Try 482913 for this demo."; break; } S.verified=true; STUDENT.verified=true; rerender(); break;
+      case "verifyfinish": { const dest=S.verifyAfter; S.verifyAfter=null; if(dest) go("#/event/"+dest); else if(S.questionReturn) { const h=S.questionReturn; S.questionReturn=null; go(h); } else go("#/discover"); break; }
+
       case "role": if (el.tagName === "A") { S.role = v; return; } S.role = v; go(HOME[v]); break;
       case "notes": document.body.classList.toggle("notes"); toast(document.body.classList.contains("notes") ? "Design notes on" : "Design notes off"); break;
       case "close": closeModal(); break;
@@ -727,26 +708,26 @@
       case "fmt": S.fmt = v; rerender(); break;
       case "src": S.src = v; rerender(); break;
       case "foryou": stop(); S.forYou = !S.forYou; rerender(); break;
-      case "clearf": S.topic = "all"; S.fmt = "all"; S.src = "all"; S.forYou = false; S.pickDay = null; rerender(); break;
+      case "clearf": S.search = ""; S.topic = "all"; S.fmt = "all"; S.src = "all"; S.forYou = false; S.pickDay = null; rerender(); break;
       case "pickday": stop(); if (!v) S.pickDay = null; else { const [y, m, d] = v.split("-").map(Number); S.pickDay = S.pickDay && sameDay(S.pickDay, new Date(y, m, d)) ? null : new Date(y, m, d); } rerender(); break;
       case "calm": { let [y, m] = S.calMonth; m += +v; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } S.calMonth = [y, m]; rerender(); break; }
       case "verify": verifyModal(); break;
-      case "doverify": S.verified = true; STUDENT.verified = true; closeModal(); if (v) { S.registered.add(v); toast("Verified · you're registered"); } else toast("Verified — you can register and ask questions"); rerender(); break;
+
       case "reg": stop(); if (S.role !== "student") { toast("Switch to the student view to register"); break; } if (!S.verified) { verifyModal(v); break; } S.registered.add(v); toast("You're registered · reminder set"); rerender(); break;
       case "unreg": S.registered.delete(v); toast("Registration cancelled"); rerender(); break;
-      case "extreg": toast("Opens the host's registration page (demo)"); S.registered.add(v); rerender(); break;
+      case "extreg": if (!S.verified) { verifyModal(v); break; } window.open("https://"+evById(v).externalUrl, "_blank", "noopener,noreferrer"); break;
       case "ics": downloadIcs([evById(v)]); break;
       case "icsall": downloadIcs([...S.registered].map(evById).filter((e) => e && !e.past)); break;
       case "invite": { const url = `commons.example/e/${v}?ref=${S.role === "student" ? "maya" : "host"}`; try { navigator.clipboard.writeText(url); } catch (e) { } toast("Invite link copied: " + url); break; }
       case "follow": stop(); S.following.has(v) ? S.following.delete(v) : S.following.add(v); toast(S.following.has(v) ? `Following ${calById(v).name}` : "Unfollowed"); rerender(); break;
-      case "preq": { const i = $("#preq"); if (!i.value.trim()) { toast("Type a question first"); break; } i.value = ""; toast("Sent to the host · screened for personal info first"); break; }
+      case "preq": { const i=$("#preq"); if(!i.value.trim()) { toast("Write a question first"); break; } if(!S.verified) { sessionStorage.setItem("commons-preq-"+v,i.value); verifyModal(v); break; } S.pending.unshift({q:i.value.trim(),event:v,status:"review"}); i.value=""; rerender(); toast("Question awaiting review · visible only to you until approved"); break; }
       case "save": S.saved.has(v) ? S.saved.delete(v) : S.saved.add(v); toast(S.saved.has(v) ? "Saved · reminders 2 weeks and 3 days before" : "Removed from saved"); rerender(); break;
       case "apply": stop(); toast("Opens " + schById(v).url + " (demo)"); break;
       case "chk": { const set = S.checks[el.dataset.s] || (S.checks[el.dataset.s] = new Set()); set.has(v) ? set.delete(v) : set.add(v); rerender(); break; }
       case "askabout": S.askAbout = v; break;
-      case "ask": { const q = $("#askQ").value.trim(); if (!q) { toast("Write your question first"); break; } if (!S.verified) { verifyModal(); break; } S.myQs.unshift({ id: "mq" + Date.now(), topic: $("#askTopic").value, q: q.replace(/\b[\w.]+@[\w.]+\b/g, "[email removed]"), status: "review" }); toast("Sent · screened, then shared with the mentor pool"); go("#/my"); break; }
+      case "ask": { const q=$("#askQ").value.trim(); if(!q) { toast("Write a question first"); break; } if(!S.verified) { sessionStorage.setItem("commons-question",q); S.questionReturn=location.hash; verifyModal(); break; } S.pending.unshift({id:"pending"+Date.now(),q,topic:$("#askTopic").value,parent:v,status:"review"}); S.askAbout=null; toast("Awaiting human review · automated review is unavailable in this prototype"); go("#/ask"); break; }
       case "qatopic": S.qaTopic = v; rerender(); break;
-      case "helpful": { const q = QA.find((x) => x.id === v) || S.answeredByMe.find((x) => x.id === v); if (q) { q.helpful++; rerender(); } break; }
+      case "helpful": { const q = QA.find((x) => x.id === v) || S.answeredByMe.find((x) => x.id === v); if (q) { S.votes.has(v) ? (S.votes.delete(v),q.helpful--) : (S.votes.add(v),q.helpful++); rerender(); } break; }
       case "report": toast("Reported to Commons moderators"); break;
       case "remind": stop(); S.reminders[v] = !S.reminders[v]; rerender(); break;
       // onboarding
@@ -757,7 +738,7 @@
       case "obfollow": S.ob.follow.has(v) ? S.ob.follow.delete(v) : S.ob.follow.add(v); rerender(); break;
       case "obdone": S.following = new Set(S.ob.follow); STUDENT.topics = [...S.ob.topics]; STUDENT.grade = S.ob.grade === "Other" ? "Junior" : S.ob.grade;
         STUDENT.tags = [S.ob.fg && "fgli", S.ob.fw && "income", STUDENT.grade.toLowerCase(), S.ob.state === "Connecticut" && "ct"].filter(Boolean);
-        if (v === "1") S.verified = true; S.forYou = true; S.ob.step = 1; toast(v === "1" ? "You're verified · here's your feed" : "Here's your feed — verify any time to register"); go("#/discover"); break;
+        S.forYou = true; S.ob.step = 1; if(v === "1" && !S.verified) { S.verifyStage="start"; go("#/verify"); } else go("#/discover"); break;
       // host
       case "dset": S.draft[el.dataset.k] = v; rerender(); break;
       case "dtog": stop(); S.draft[el.dataset.k] = !S.draft[el.dataset.k]; rerender(); break;
@@ -780,7 +761,7 @@
       case "mopen": S.open = v; rerender(); setTimeout(() => { const t = $("#ans"); if (t) t.focus(); }, 0); break;
       case "mclose": S.open = null; rerender(); break;
       case "mskip": S.queue = S.queue.filter((q) => q.id !== v); S.queue.push(MENTOR_QUEUE.find((q) => q.id === v)); rerender(); break;
-      case "manswer": { const t = $("#ans").value.trim(); if (!t) { toast("Write an answer first"); break; } const q = S.queue.find((x) => x.id === v); S.queue = S.queue.filter((x) => x.id !== v); const item = { id: "a" + v, topic: q.topic, q: q.q, asker: q.asker, mentor: "jordan", when: "Just now", helpful: 0, a: t }; S.answeredByMe.unshift(item); QA.unshift(item); S.open = null; toast("Posted · now public in the answer library"); rerender(); break; }
+      case "manswer": { if (S.role!=="mentor" || S.mentorVerifyStep!==4 || S.trainingDone.size!==4) { toast("Verified mentor status is required to answer"); break; } const t = $("#ans").value.trim(); if (!t) { toast("Write an answer first"); break; } S.pending.unshift({q:t,status:"review",kind:"answer"}); S.open=null; toast("Answer awaiting human review before publication"); rerender(); break; }
       case "mv": S.mentorVerifyStep = Math.min(2, S.mentorVerifyStep + 1); toast("Step complete"); rerender(); break;
       case "mod": S.trainingDone.add(+v); toast("Module passed"); rerender(); break;
       case "mvdone": S.mentorVerifyStep = 4; toast("You're an active mentor"); rerender(); break;
