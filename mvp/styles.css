@@ -416,7 +416,12 @@ main{max-width:1264px;padding:32px 32px 96px}
 .ed-left>.cover{border-radius:16px}
 .ed h1{font-size:40px}
 .ed .trust{background:var(--mist-200);border:0}
-.trust summary{cursor:pointer;min-height:32px;font-size:13px}
+.trust summary{cursor:pointer;min-height:32px;font-size:13px;display:flex;align-items:center;gap:8px;list-style:none}
+.trust summary::-webkit-details-marker{display:none}
+.trust summary::before{content:"";flex:none;width:0;height:0;border-style:solid;border-width:4px 0 4px 6px;border-color:transparent transparent transparent currentColor;transition:transform .15s}
+.trust[open] summary::before{transform:rotate(90deg)}
+.trust summary svg{flex:none;display:block}
+.trust summary>span{min-width:0;line-height:20px}
 .trust ul{margin-bottom:0}
 .reg{border-color:var(--pine-200);overflow:hidden}
 .reg-head{background:var(--mist-200);padding:16px 24px;font-size:14px}
@@ -613,3 +618,63 @@ main{max-width:1264px;padding:32px 32px 96px}
 .sch>.amt{align-self:center}
 @media(max-width:1050px){.topbar-in{gap:12px}.nav a{font-size:12px;padding:12px 6px}.brand{min-width:144px}}
 @media(max-width:767px){.brand{min-width:128px}.nav a{font-size:10px;padding:8px 3px}.nav{gap:0}.status-tag{font-size:10px;padding:4px 6px}.org-filters{gap:12px}.org-filters .search-box{max-width:none;min-width:0;flex-basis:100%}.org-filters .compact-select{flex:1}.org-filters select{width:100%}.org-card-body h2,.org-card-body>.eyebrow{min-height:0}.org-cover{height:180px}.partner-banner{height:180px}.partner-identity{margin:-28px 16px 24px}.partner-avatar .logo{width:56px!important;height:56px!important}.thread-card{align-items:flex-start}.thread-card>.vote-count,.thread-card>svg{margin-top:4px}.event-org{gap:6px!important}.ev .cover{height:96px}.ev .meta .org-name{font-size:11px}.ev{gap:12px}.thread-layout .tag-row{margin-bottom:16px}}
+
+/* Quieter canvas; retain Pine and Citron as brand accents. */
+:root{--cream:#F5F4EE;--cream-500:#F5F4EE;--cream-100:#FDFCF9;--mist-200:#E7ECEF;--mist-100:#F3F5F6}
+.topbar{background:rgba(245,244,238,.94)}
+.prototype-bar{max-width:1264px;margin:auto;padding:8px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--pine-100)}
+.prototype-bar .prototype-label{padding:0;margin:0;text-align:left}
+.role-switch{display:flex;gap:4px;flex-shrink:0}
+.role-switch a{padding:8px 12px;min-height:44px;display:flex;align-items:center;border-radius:8px;font-size:12px;color:var(--pine-700)}
+.role-switch a[aria-current]{background:var(--pine);color:white}
+.role-switch a:hover:not([aria-current]){background:var(--pine-100)}
+.flow-strip{display:flex;flex-wrap:wrap;gap:12px 24px;margin:0 0 24px;padding:16px 0;border-top:1px solid var(--pine-200);border-bottom:1px solid var(--pine-200);font-size:12px;color:var(--pine-700)}
+.flow-strip a{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.workspace-event{display:flex;align-items:center;gap:16px;border-top:1px solid var(--pine-100);padding:20px 0}
+.workspace-event>div{flex:1;min-width:0}
+.workspace-event h3{font-size:16px;margin-bottom:8px;overflow-wrap:anywhere}
+.workspace-event:hover h3{text-decoration:underline;text-underline-offset:4px}
+.workspace-event>.status-tag{flex:none}
+.pending-answer{margin-bottom:16px;border-left:3px solid var(--warning-fg)}
+input[type=checkbox]{accent-color:var(--pine);width:18px;height:18px;flex-shrink:0}
+@media(max-width:767px){
+.prototype-bar{padding:8px 20px;flex-wrap:wrap;gap:4px}
+.role-switch{width:100%}.role-switch a{flex:1;justify-content:center}
+.flow-strip{gap:12px;display:grid;grid-template-columns:1fr 1fr}
+.workspace-event{flex-wrap:wrap;gap:8px}.workspace-event>div{flex-basis:100%}
+}
+
+/* Submission view is the default; append ?demo to expose role controls. */
+body:not(.demo) .prototype-bar{display:none}
+
+/* Student preference setup and explainable recommendations. */
+.onboarding-flow{max-width:680px;display:grid;gap:24px;margin:24px auto}
+.onboarding-flow .steps{margin:0}.onboarding-flow h1{font-size:32px}
+.onboarding-topics{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.onboarding-topics .opt{justify-content:space-between}
+.background-choice{border:0;padding:0;margin:0;min-width:0}
+.background-choice legend{font-size:13px;margin-bottom:8px}
+.personalization-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px;padding:16px 0;border-top:1px solid var(--pine-200);border-bottom:1px solid var(--pine-200);font-size:13px}
+.recommendation-reason{color:var(--pine-700);margin-top:12px}
+@media(max-width:767px){.onboarding-flow{margin:12px 0}.onboarding-topics{grid-template-columns:1fr}.personalization-bar{align-items:start;flex-direction:column}.onboarding-flow .card.row .org{flex:1;min-width:0}.onboarding-flow .card.row .btn{flex-shrink:0}}
+
+/* Host event creation and organization plan. */
+.workspace-thumb{width:72px;height:72px;flex:none;overflow:hidden;border-radius:12px}
+.workspace-thumb>.cover{width:100%;height:100%;display:block}
+.cover-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cover-choice{padding:4px;background:var(--white);border:2px solid var(--pine-200);border-radius:12px;overflow:hidden;text-align:left}
+.cover-choice.selected{border-color:var(--pine)}
+.cover-choice img{height:100px;border-radius:6px;object-fit:cover}
+.cover-choice span{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;font-size:13px}
+.host-preview{padding:0;overflow:hidden}
+.host-preview-cover{height:190px;overflow:hidden;background:var(--mist-200)}
+.host-preview-cover>.cover{display:block;width:100%;height:100%;border-radius:0;aspect-ratio:auto}
+.host-preview>.stack{padding:24px}
+.host-error{padding:16px;border-radius:8px;color:var(--error-fg);background:var(--error-bg)}
+.host-url{overflow-wrap:anywhere}
+.policy-check{align-items:flex-start;font-size:14px;flex-wrap:nowrap}
+.policy-check input{margin-top:4px}
+.plan-features{padding-left:20px;display:grid;gap:12px;flex:1}
+.attendance-track{height:20px;background:var(--pine-100);border-radius:6px;overflow:hidden}
+.attendance-track span{height:100%;display:block;background:var(--pine)}
+@media(max-width:767px){.cover-choices{gap:8px}.cover-choice img{height:70px}.workspace-event>.workspace-thumb{width:60px;height:60px}.workspace-event>div{flex-basis:calc(100% - 80px)}.host-preview-cover{height:160px}}
