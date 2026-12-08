@@ -1,34 +1,34 @@
-# Commons — interactive prototype
+# Commons — working MVP
 
-Open `index.html` directly in a browser. No build step is required. Fonts load from Google Fonts, with system fallbacks offline. The prototype uses fictional people, hosts, and opportunities, with March 15, 2027 as its demo date. State resets on reload.
+Open `index.html` in a browser (or the deployed site). Data lives in Supabase: organizations, events, student and host accounts, RSVPs, next-step clicks, and advance questions are all saved. No build step.
 
-The student refresh follows [DESIGN.md](DESIGN.md) and the FigJam synthesis in [USER-FLOWS.md](USER-FLOWS.md). The requested pre-publication review and mentor-only answers resolve the synthesis's open discussion-policy questions for this prototype.
+## How it fits together
+
+- `vendor/supabase.js` — Supabase JS client 2.120.0 (MIT), bundled so the site has no CDN dependency.
+- `config.js` — project URL and publishable key. Safe to ship: row-level security in the database decides what each visitor can read or write.
+- `api.js` — sign-up/sign-in and every read and write, mapped into the shapes the screens use.
+- `app.js` — routes and screens. `boot.js` loads data, then starts the app.
+- Database (Supabase project "FigmaChi"): tables `orgs`, `profiles`, `events`, `rsvps`, `next_step_clicks`, `event_questions`; functions `apply_org`, `event_stats`, `admin_queue`, `admin_review`. Hosts can only submit events as pending; students can only change their own preferences; hosts only see totals for their own events.
+
+## Accounts
+
+- **Students** sign up with a school email (or a counselor's email). They can RSVP right away; the Commons team confirms student status by hand during the pilot.
+- **Hosts** sign up with a work email, then apply to verify their organization. The work email must be on the organization's domain. The Commons team approves the organization, and every event, before students see it.
+- **Commons team** accounts (`profiles.is_admin`) see the Review page at `#/admin`.
+
+Events from the seven fictional sample organizations are marked “Sample” and stay until real public events replace them.
 
 ## Demo path (core flow only)
 
 The app is scoped to the MVP core flow in the roadmap. The Opportunities tab, the discussion board, the Recordings page, and the facilitator flow were removed (December 2026); follow-up Q&A threads are post-MVP.
 
-**Student:** Discover → Personalize my feed (stage, topics, optional background, follow organizations) → the feed ranks events and says why each one appears → open an event and check who's behind it → RSVP (verify with a school email; demo code **482913**) → take the event's next step on the official site → see it in My Events.
+**Student:** Discover → Personalize my feed (stage, topics, optional background, follow organizations) → the feed ranks events and says why each one appears → open an event and check who's behind it → sign up with a school email and RSVP (answering whether they had heard of the host) → take the event's next step on the official site → see it in My Events.
 
-**Host:** Host workspace → verify the organization → create an event with a required next step (link to an official site) → confirm the guidelines and submit for review → see registrations and attendance.
-
-## Prototype boundaries
-
-There is no backend, identity service, AI moderation service, human moderation dashboard, email delivery, or playable video. Since automated review is unavailable, new questions and answers remain pending human review and never enter public threads. Existing discussion answers are reviewed fixtures. Verification codes and mentor permissions are front-end demo state, not production security controls.
-
-Open `index.html?demo` to show the **Student / Host** switcher below the header. Every new event stays in review; role switching does not publish it. Onboarding remains at `#/onboarding`. Add `?notes` before the hash to display existing design annotations. The older PDF is an archived wireframe and does not reflect this refresh. The header uses the supplied `Logo.png` wordmark. Organization and event imagery uses locally bundled stock photography; see [photo credits](assets/CREDITS.md).
+**Host:** Host workspace → verify the organization → create an event with a required next step (link to an official site) → confirm the guidelines and submit for review → Commons approves it → see RSVPs, the share of students new to the host, and next-step clicks.
 
 ## Validation
 
-Local Chromium checks cover search/reset, verification success and failure, RSVP, private pending questions, and route rendering. Student routes were checked at 390px for horizontal overflow; desktop feed, event, and thread screenshots were visually reviewed. JavaScript syntax checks pass.
-
-## Files
-
-- `index.html`: document shell and font loading
-- `styles.css`: brand tokens, shared styling, responsive student layouts
-- `app.js`: routes, screens, and in-memory interactions
-- `data.js`: fictional fixtures
-
+An end-to-end browser test runs the real Supabase client against a local stand-in for the API (38 checks: sign-up, RSVP with the heard-of-host question, next-step clicks, questions, preferences, host verification and event submission, admin approval, host reach). Database access rules were tested separately by impersonating anonymous, student, host, and admin users (21 checks).
 
 ## October 2026 refinement
 
