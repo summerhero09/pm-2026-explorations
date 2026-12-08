@@ -191,37 +191,8 @@ window.SCHOLARSHIPS = [
     url: "notewise.example.com/scholars", applicants: "new this year" }
 ];
 
-window.QA = [
-  { id: "q1", topic: "aid", q: "My parents are separated. Do I need both of them for the CSS Profile?",
-    asker: "Junior · Ohio", mentor: "jordan", when: "Mar 9", helpful: 48,
-    a: "Depends on the school. Many CSS Profile schools ask for a noncustodial parent profile, but most also have a waiver process if that parent isn't in contact. Check each school's aid page for 'noncustodial waiver' and email the aid office early — they're used to this question." },
-  { id: "q2", topic: "choosing", q: "How do I know if a school is a 'reach' for me if my school doesn't send many kids there?",
-    asker: "Junior · Texas", mentor: "marcus", when: "Mar 7", helpful: 61,
-    a: "Look up the school's Common Data Set (search the school name + 'Common Data Set'). Section C shows the middle 50% of scores and GPAs for admitted students. If you're inside that range, it's a target-ish reach, not impossible. Also check whether they practice need-blind admission." },
-  { id: "q3", topic: "apps", q: "Is it okay to write about working to help my family instead of a club?",
-    asker: "Senior · California", mentor: "priya", when: "Mar 3", helpful: 74,
-    a: "Yes — and readers value it. Family responsibilities and jobs show maturity and time management. You can also list them in the activities section, and use 'additional information' to explain hours." },
-  { id: "q4", topic: "visits", q: "Do fly-in programs count against me if I can't go?",
-    asker: "Junior · Georgia", mentor: "ana", when: "Feb 27", helpful: 22,
-    a: "No. Fly-ins are a way for schools to meet you, not a requirement. If you get in and can't attend, just let them know. Many also offer a virtual version." },
-  { id: "q5", topic: "aid", q: "Are outside scholarships worth it if a college already meets full need?",
-    asker: "Senior · New York", mentor: "jordan", when: "Feb 20", helpful: 39,
-    a: "Sometimes. Some colleges reduce your loans or work-study first when you bring in outside money, which is great; others reduce grants. Ask the aid office about their 'outside scholarship policy' before you spend weeks on applications." }
-];
 
-window.MY_QUESTIONS = [
-  { id: "mq1", topic: "aid", q: "Can I use a fee waiver for both the SAT and the Common App?", status: "answered", answer: "q1x",
-    a: "Yes. An SAT fee waiver also qualifies you for Common App fee waivers and many college application fee waivers. Mention it on the Common App's fee-waiver question.", mentor: "ana" },
-  { id: "mq2", topic: "choosing", q: "What do colleges mean by 'demonstrated interest'?", status: "review" }
-];
 
-window.MENTOR_QUEUE = [
-  { id: "mx1", topic: "apps", q: "How many supplemental essays is too many to take on at once?", asker: "Senior · Illinois", age: "2h" },
-  { id: "mx2", topic: "aid", q: "What's the difference between a grant and a merit scholarship?", asker: "Junior · Arizona", age: "5h" },
-  { id: "mx3", topic: "choosing", q: "Should I apply Early Decision if I need to compare aid offers?", asker: "Junior · Connecticut", age: "1d" },
-  { id: "mx4", topic: "stories", q: "Did you feel like you belonged freshman year? I'm worried about [personal info removed].", asker: "Junior · Michigan", age: "1d", flagged: true },
-  { id: "mx5", topic: "visits", q: "Are virtual info sessions tracked as interest?", asker: "Junior · Florida", age: "2d" }
-];
 
 window.STUDENT = {
   name: "Maya", fullName: "Maya Torres", grade: "Junior", school: "Riverside High School", city: "Hartford, CT",

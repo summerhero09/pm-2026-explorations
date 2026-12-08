@@ -4,20 +4,19 @@ Open `index.html` directly in a browser. No build step is required. Fonts load f
 
 The student refresh follows [DESIGN.md](DESIGN.md) and the FigJam synthesis in [USER-FLOWS.md](USER-FLOWS.md). The requested pre-publication review and mentor-only answers resolve the synthesis's open discussion-policy questions for this prototype.
 
-## Demo path
+## Demo path (core flow only)
 
-1. **Discover:** search events or hosts, use compact topic/format/location filters, toggle recommendations, or select a date. Switch to **Opportunities** for partner listings sorted by deadline.
-2. **Verify:** open the shield in the navigation, or RSVP while unverified. Choose school email or counselor confirmation. Use demo code **482913**; invalid or empty codes show an error. No email is actually sent and school affiliation is not checked against a service.
-3. **Event:** open the Meridian info session, RSVP, download a calendar entry, and submit an advance question. Its cheat sheet includes the deadline, required materials, and external application link.
-4. **Opportunity:** view eligibility, tick off application materials, save a reminder, and open the official application link. External URLs are fictional fixture destinations, not live applications.
-5. **Discussions:** open a question thread, mark it helpful, or submit a question/follow-up. Unverified students return to their draft after verification. Questions remain private in the review queue. Only verified mentors/advisors can submit answers.
-6. **Organizations:** search partner organizations and filter by universities/colleges, access nonprofits, scholarship foundations, student/alumni networks, community programs, or the Commons team. Follow them and view events, recordings, and opportunities together.
+The app is scoped to the MVP core flow in the roadmap. The Opportunities tab, the discussion board, the Recordings page, and the facilitator flow were removed (December 2026); follow-up Q&A threads are post-MVP.
+
+**Student:** Discover → Personalize my feed (stage, topics, optional background, follow organizations) → the feed ranks events and says why each one appears → open an event and check who's behind it → RSVP (verify with a school email; demo code **482913**) → take the event's next step on the official site → see it in My Events.
+
+**Host:** Host workspace → verify the organization → create an event with a required next step (link to an official site) → confirm the guidelines and submit for review → see registrations and attendance.
 
 ## Prototype boundaries
 
 There is no backend, identity service, AI moderation service, human moderation dashboard, email delivery, or playable video. Since automated review is unavailable, new questions and answers remain pending human review and never enter public threads. Existing discussion answers are reviewed fixtures. Verification codes and mentor permissions are front-end demo state, not production security controls.
 
-The default view hides prototype controls for submission. Open `index.html?demo` to show the **Student / Host / Facilitator** switcher below the header. Host: verify → create an event → submit for review → view attendance on a past event. Facilitator: verify and train → answer a sample matched question → see the private pending answer. Every new event and answer stays in review; role switching does not publish it. Onboarding remains at `#/onboarding`. Add `?notes` before the hash to display existing design annotations. The older PDF is an archived wireframe and does not reflect this refresh. The header uses the supplied `Logo.png` wordmark. Organization and event imagery uses locally bundled stock photography; see [photo credits](assets/CREDITS.md).
+Open `index.html?demo` to show the **Student / Host** switcher below the header. Every new event stays in review; role switching does not publish it. Onboarding remains at `#/onboarding`. Add `?notes` before the hash to display existing design annotations. The older PDF is an archived wireframe and does not reflect this refresh. The header uses the supplied `Logo.png` wordmark. Organization and event imagery uses locally bundled stock photography; see [photo credits](assets/CREDITS.md).
 
 ## Validation
 
