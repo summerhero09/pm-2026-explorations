@@ -1,0 +1,138 @@
+/* Commons data layer: Supabase auth + tables, mapped into the shapes app.js renders. */
+(function () {
+  "use strict";
+  const cfg = window.COMMONS_CONFIG;
+  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+
+  const startArr = (iso) => { const d = new Date(iso); return [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]; };
+
+  function mapOrg(o) {
+    return { id: o.id, name: o.name, kind: o.kind || "Organization", type: o.org_type, tone: o.tone || "ink",
+      blurb: o.blurb || "", verify: o.verify_note || "Verified by Commons", followers: o.followers || 0,
+      photo: o.photo, status: o.status, domain: o.domain, website: o.website, demo: o.demo };
+  }
+
+  function mapEvent(e) {
+    const start = new Date(e.starts_at);
+    const ended = new Date(start.getTime() + e.mins * 60000) < new Date();
+    return {
+      id: e.id, title: e.title, type: e.event_type, topic: e.topic, cal: e.org_id, source: e.source,
+      start: startArr(e.starts_at), startsAt: e.starts_at, mins: e.mins, recorded: e.recorded,
+      speakers: Array.isArray(e.speakers) ? e.speakers : [], going: e.going, views: e.views,
+      sponsored: e.sponsored, sponsor: e.sponsor, cover: e.cover, tags: e.audience || [], about: e.about,
+      externalUrl: e.join_url, joinUrl: e.join_url,
+      past: ended, summary: e.summary || null, noRecordingYet: ended && e.recorded && !(e.summary && e.summary.length) && !e.recording_url,
+      recordingUrl: e.recording_url,
+      pending: e.status === "pending", rejected: e.status === "rejected", status: e.status, demo: e.demo,
+      nextStep: e.next_step_url ? { title: e.next_step_title, about: e.next_step_about, url: e.next_step_url,
+        label: e.next_step_label || "Learn more", deadline: e.next_step_deadline } : null
+    };
+  }
+
+  const API = {
+    sb,
+    user: null,
+    profile: null,
+
+    async load() {
+      const { data: { session } } = await sb.auth.getSession();
+      API.user = session ? session.user : null;
+      const [orgs, events] = await Promise.all([
+        sb.from("orgs").select("*").order("name"),
+        sb.from("events").select("*").order("starts_at")
+      ]);
+      if (orgs.error) throw orgs.error;
+      if (events.error) throw events.error;
+      window.CALENDARS = orgs.data.map(mapOrg);
+      window.EVENTS = events.data.map(mapEvent).filter((e) => window.CALENDARS.some((c) => c.id === e.cal));
+      API.profile = null; API.rsvps = new Map();
+      if (API.user) {
+        const [p, r] = await Promise.all([
+          sb.from("profiles").select("*").eq("id", API.user.id).maybeSingle(),
+          sb.from("rsvps").select("event_id, heard_of_host")
+        ]);
+        API.profile = p.data || null;
+        (r.data || []).forEach((x) => API.rsvps.set(x.event_id, x.heard_of_host));
+      }
+      return API;
+    },
+
+    async signUp({ email, password, fullName, school, role, verifyMethod }) {
+      const { data, error } = await sb.auth.signUp({ email, password,
+        options: { data: { full_name: fullName || "", school: school || "", role: role || "student", verify_method: verifyMethod || "" },
+                   emailRedirectTo: location.origin + location.pathname } });
+      if (error) throw error;
+      return { needsConfirm: !data.session };
+    },
+    async signIn(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    },
+    async signOut() { await sb.auth.signOut(); },
+
+    async saveProfile(fields) {
+      if (!API.user) return;
+      const { error } = await sb.from("profiles").update(fields).eq("id", API.user.id);
+      if (error) throw error;
+      Object.assign(API.profile || {}, fields);
+    },
+    async rsvp(eventId, heardOfHost) {
+      const { error } = await sb.from("rsvps").insert({ event_id: eventId, heard_of_host: heardOfHost });
+      if (error && error.code !== "23505") throw error;
+      API.rsvps.set(eventId, heardOfHost);
+    },
+    async cancelRsvp(eventId) {
+      const { error } = await sb.from("rsvps").delete().eq("event_id", eventId).eq("user_id", API.user.id);
+      if (error) throw error;
+      API.rsvps.delete(eventId);
+    },
+    logClick(eventId) {
+      // Fire-and-forget; never block the student's link.
+      sb.from("next_step_clicks").insert({ event_id: eventId, user_id: API.user ? API.user.id : null }).then(() => {}, () => {});
+    },
+    async askQuestion(eventId, body) {
+      const { error } = await sb.from("event_questions").insert({ event_id: eventId, body });
+      if (error) throw error;
+    },
+    async myQuestions() {
+      if (!API.user) return [];
+      const { data, error } = await sb.from("event_questions").select("id, event_id, body, status").eq("user_id", API.user.id);
+      if (error) throw error;
+      return data;
+    },
+    async applyOrg({ name, domain, website, kind, type }) {
+      const { data, error } = await sb.rpc("apply_org", { p_name: name, p_domain: domain, p_website: website, p_kind: kind, p_type: type });
+      if (error) throw error;
+      return data;
+    },
+    async submitEvent(ev) {
+      const { data, error } = await sb.from("events").insert({ ...ev, status: "pending", created_by: API.user.id }).select().single();
+      if (error) throw error;
+      return mapEvent(data);
+    },
+    async eventStats(eventId) {
+      const { data, error } = await sb.rpc("event_stats", { p_event: eventId });
+      if (error) throw error;
+      return data && data[0];
+    },
+    async hostQuestions(eventId) {
+      const { data, error } = await sb.from("event_questions").select("id, body, status, created_at").eq("event_id", eventId).order("created_at");
+      if (error) throw error;
+      return data;
+    },
+    async adminQueue() {
+      const { data, error } = await sb.rpc("admin_queue");
+      if (error) throw error;
+      return data;
+    },
+    async adminReview(kind, id, decision) {
+      const { error } = await sb.rpc("admin_review", { p_kind: kind, p_id: String(id), p_decision: decision });
+      if (error) throw error;
+    },
+    mapEvent, mapOrg
+  };
+
+  window.API = API;
+})();
