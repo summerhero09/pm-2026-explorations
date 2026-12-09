@@ -24,7 +24,14 @@ window.startCommons = function () {
   const calById = (id) => CALENDARS.find((c) => c.id === id) || { id, name: "Organization", kind: "", tone: "ink", verify: "", blurb: "", followers: 0 };
   const evById = (id) => EVENTS.find((e) => e.id === id);
 
-  const TAG_WHY = { fgli: "you're first-gen", income: "matches your aid profile", junior: "made for juniors", ct: "you're in Connecticut", senior: "for seniors", rural: "rural students" };
+  const TAG_WHY = {
+    fgli: "you're first-gen",
+    income: "it matches your aid profile",
+    junior: "you're a junior",
+    ct: "you're in Connecticut",
+    senior: "you're a senior",
+    rural: "you're a rural student"
+  };
   const TONES = { green: ["#E0E7EC", "#344847", "#B2C2CF"], red: ["#F5F4D8", "#344847", "#D1C406"], blue: ["#B2C2CF", "#344847", "#E0E7EC"], yellow: ["#F5F4D8", "#344847", "#D1C406"], plum: ["#E0E7EC", "#344847", "#B2C2CF"], ink: ["#344847", "#F5F4D8", "#647171"] };
 
   const ICONS = {
@@ -190,7 +197,14 @@ window.startCommons = function () {
     const choice=(key,value,title,desc)=>`<button class="opt ${o[key]===value?'on':''}" data-act="obset" data-k="${key}" data-v="${value}" aria-pressed="${o[key]===value}"><span><b>${title}</b><small>${desc}</small></span>${o[key]===value?ic('check'):''}</button>`;
     const background=(key,label)=>`<fieldset class="background-choice"><legend>${label}</legend><div class="chips">${[['yes','Yes'],['no','No'],['','Prefer not to say']].map(([value,text])=>`<button class="chip ${(o[key]||'')===value?'on':''}" aria-pressed="${(o[key]||'')===value}" data-act="obset" data-k="${key}" data-v="${value}">${text}</button>`).join('')}</div></fieldset>`;
     let body='';
-    if(o.step===1) body=`<h1>Start where you are.</h1><p class="muted">A few choices to find the people and events that fit you.</p><div class="stack"><label class="field">Your application stage</label>${choice('grade','Junior','Junior · building my list','Explore colleges, costs, and stories from current students.')}${choice('grade','Senior','Senior · getting ready to apply','Find application help, financial aid guidance, and visits.')}${choice('grade','Other','Still exploring','Browse without choosing a stage.')}<label class="field">Location <span class="small muted">Optional · helps surface local guidance</span><select class="input" data-bind="ob.state">${['','Connecticut','California','New York','Texas','Ohio','Tennessee','Other U.S. state','Outside the U.S.'].map(state=>`<option value="${state}" ${o.state===state?'selected':''}>${state||'Prefer not to say'}</option>`).join('')}</select></label></div>`;
+    if(o.step===1) {
+      const locations = ["", ...US_STATES, "Outside the U.S."];
+      if (o.state === "Other U.S. state") locations.push(o.state);
+      const locationOptions = locations.map(state =>
+        `<option value="${state}" ${o.state === state ? "selected" : ""}>${state || "Prefer not to say"}</option>`
+      ).join("");
+      body=`<h1>Start where you are.</h1><p class="muted">A few choices to find the people and events that fit you.</p><div class="stack"><label class="field">Your application stage</label>${choice('grade','Junior','Junior · building my list','Explore colleges, costs, and stories from current students.')}${choice('grade','Senior','Senior · getting ready to apply','Find application help, financial aid guidance, and visits.')}${choice('grade','Other','Still exploring','Browse without choosing a stage.')}<label class="field">Location <span class="small muted">Optional</span><select class="input" data-bind="ob.state">${locationOptions}</select></label></div>`;
+    }
     if(o.step===2) body=`<h1>What would help you most?</h1><p class="muted">Pick any topics. You can change these later.</p><div class="onboarding-topics">${Object.entries(TOPICS).map(([key,t])=>`<button class="opt ${o.topics.has(key)?'on':''}" data-act="obtopic" data-v="${key}" aria-pressed="${o.topics.has(key)}"><span>${t.label}</span>${o.topics.has(key)?ic('check'):ic('plus')}</button>`).join('')}</div><section class="card stack"><h3>A little more context · optional</h3><p class="small muted">Used for recommendations, not shared with hosts individually. Leave these unanswered if you prefer.</p>${background('fg','First in your family to go to college?')}${background('fw','Interested in support for students with financial need?')}</section>`;
     if(o.step===3) body=`<h1>Find your people.</h1><p class="muted">Follow colleges and organizations to see their events. Choose any—or none.</p><div class="stack-s">${CALENDARS.filter(c=>c.id!=='commons'&&c.status==='verified').map(c=>`<div class="card flat row between"><div class="org">${logo(c)}<div><b>${esc(c.name)}</b><p class="small muted">${esc(c.kind)}</p></div></div><button class="btn sm" aria-label="${o.follow.has(c.id)?'Unfollow':'Follow'} ${esc(c.name)}" aria-pressed="${o.follow.has(c.id)}" data-act="obfollow" data-v="${c.id}">${o.follow.has(c.id)?ic('check')+' Following':'Follow'}</button></div>`).join('')}</div><div class="card mist-card"><h3>Your feed, your way</h3><p class="small">${o.grade==='Other'?'Exploring college':esc(o.grade)+' year'} · ${o.topics.size} topics · ${o.follow.size} organizations</p><p class="small muted">You can browse now. Verification is only needed to RSVP or ask a question.</p></div>`;
     return `<div class="ob onboarding-flow"><div class="row between"><p class="eyebrow">MAKE COMMONS YOURS · ${o.step} OF 3</p><a class="text-link small" href="#/discover">Skip for now</a></div><div class="steps" aria-label="Step ${o.step} of 3">${[1,2,3].map(i=>`<i class="${i<=o.step?'on':''}"></i>`).join('')}</div>${body}<div class="row between"><div>${o.step>1?`<button class="btn ghost" data-act="ob" data-v="${o.step-1}">${ic('chevL')} Back</button>`:''}</div>${o.step<3?next(o.step+1):'<button class="btn primary" data-act="obdone">Show my feed '+ic('chevR')+'</button>'}</div></div>`;
