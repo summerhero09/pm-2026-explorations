@@ -8,6 +8,9 @@ window.startCommons = function () {
   const TODAY = new Date();
   const TZ = (() => { try { return new Intl.DateTimeFormat("en-US", { timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName").value; } catch (e) { return ""; } })();
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const QUESTION_MIN = 3;
+  const QUESTION_MAX = 500;
+  const questionLength = (text) => [...text.trim()].length;
   const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const DOWL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -118,7 +121,7 @@ window.startCommons = function () {
     ob: { step: 1, grade: STUDENT.grade || "Junior", state: STUDENT.state || "", fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics), follow: new Set(STUDENT.following) },
     hostStep: 1, hostError: "", orgConsent: false, orgApp: { name: "", domain: (API.user && API.user.email || "").split("@")[1] || "", website: "", type: "nonprofit", kind: "" },
     auth: { mode: "signup", role: "student", method: "email", error: "", busy: false, sent: false, f: {} },
-    stats: {}, hostQs: {}, adminQ: null, myQs: [],
+    stats: {}, hostQs: {}, adminQ: null, myQs: [], questionDrafts: new Map(),
     personalized: STUDENT.topics.length > 0 || !!STUDENT.grade, draft: null, orgPlan: "Free", uploads: {}, reminders: { day: true, hour: true, deadlines: true }
   };
 
@@ -178,7 +181,6 @@ window.startCommons = function () {
     for (const [re, fn] of routes) { const m = path.match(re); if (m) { html = fn(...m.slice(1)); break; } }
     $("#app").innerHTML = topbar(path) + `<main>${html}</main>`;
     document.querySelectorAll(".icon-btn[title]").forEach(el=>el.dataset.tooltip=el.title);
-    const preq=$("#preq"); if(preq) { const key="commons-preq-"+path.split("/").pop(); preq.value=sessionStorage.getItem(key)||""; sessionStorage.removeItem(key); }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", render);
@@ -267,6 +269,86 @@ window.startCommons = function () {
   }
 
   // ---------- EVENT PAGE ----------
+  function questionForm(eventId) {
+    if (!S.questionDrafts.has(eventId)) {
+      const key = "commons-preq-" + eventId;
+      const text = sessionStorage.getItem(key) || "";
+      sessionStorage.removeItem(key);
+      S.questionDrafts.set(eventId, { text, error: "", invalid: false, sending: false });
+    }
+    const draft = S.questionDrafts.get(eventId);
+    const length = questionLength(draft.text);
+    return `<form id="event-question" data-event-id="${esc(eventId)}" class="card flat stack-s">
+      <h3><label for="preq">Send a question ahead of time</label></h3>
+      <p class="small muted">The host picks questions to answer live. Questions are reviewed before sharing.</p>
+      <textarea class="input" id="preq" placeholder="e.g. Does applying for aid hurt my chances?" aria-describedby="preq-limit preq-count preq-error" aria-invalid="${draft.invalid}" ${draft.sending ? "readonly" : ""}>
+${esc(draft.text)}</textarea>
+      <div>
+        <div class="row between small">
+          <span class="muted" id="preq-limit">Up to ${QUESTION_MAX} characters</span>
+          <span class="${length > QUESTION_MAX ? "error-text" : "muted"}" id="preq-count">${length} / ${QUESTION_MAX}</span>
+        </div>
+        <p class="question-error" id="preq-error" role="alert">${esc(draft.error)}</p>
+      </div>
+      <div><button class="btn" type="submit" ${draft.sending ? "disabled" : ""}>Submit</button></div>
+    </form>`;
+  }
+
+  function updateQuestionForm(eventId, draft) {
+    const form = $("#event-question");
+    if (!form || form.dataset.eventId !== eventId) return;
+    const input = $("#preq", form);
+    const count = $("#preq-count", form);
+    const length = questionLength(draft.text);
+    count.textContent = `${length} / ${QUESTION_MAX}`;
+    count.className = length > QUESTION_MAX ? "error-text" : "muted";
+    $("#preq-error", form).textContent = draft.error;
+    input.setAttribute("aria-invalid", String(draft.invalid));
+    input.readOnly = draft.sending;
+    $('button[type="submit"]', form).disabled = draft.sending;
+  }
+
+  async function submitQuestion(eventId, text) {
+    const draft = S.questionDrafts.get(eventId);
+    if (draft.sending) return;
+    draft.text = text;
+    const body = text.trim();
+    const length = questionLength(body);
+    const excess = length - QUESTION_MAX;
+    if (excess > 0) {
+      draft.error = `Shorten your question by ${excess} ${excess === 1 ? "character" : "characters"}`;
+    } else if (length < QUESTION_MIN) {
+      draft.error = length ? `Enter at least ${QUESTION_MIN} characters.` : "Write a question first.";
+    } else {
+      draft.error = "";
+    }
+    draft.invalid = Boolean(draft.error);
+    if (draft.invalid) {
+      updateQuestionForm(eventId, draft);
+      $("#preq").focus();
+      return;
+    }
+    if (!API.user) {
+      sessionStorage.setItem("commons-preq-" + eventId, text);
+      verifyModal(eventId);
+      return;
+    }
+    draft.sending = true;
+    updateQuestionForm(eventId, draft);
+    try {
+      await API.askQuestion(eventId, body);
+    } catch {
+      draft.error = "Couldn't send your question. Try again.";
+      draft.sending = false;
+      updateQuestionForm(eventId, draft);
+      return;
+    }
+    S.myQs.unshift({ event_id: eventId, body, status: "pending" });
+    S.questionDrafts.delete(eventId);
+    toast("Question sent for review · only you can see it until approved");
+    if ($("#event-question")?.dataset.eventId === eventId) rerender();
+  }
+
   function eventPage(id) {
     const e = evById(id); if (!e) return `<div class="empty">Event not found.</div>`;
     if (e.status !== "published" && e.cal !== ORG.cal) return `<div class="empty">This event isn't published. <a href="#/discover">Browse events</a></div>`;
@@ -304,7 +386,7 @@ window.startCommons = function () {
         ${verifyBox}
         <div><h3>About this event</h3><div class="prose" style="margin-top:8px"><p>${esc(e.about)}</p></div></div>
         ${nextStepCard(e)}
-        ${!e.past && e.source !== "external" ? `<div class="card flat"><h3>Send a question ahead of time</h3><p class="small muted" style="margin:4px 0 10px">The host picks questions to answer live. Questions are reviewed before sharing.</p><div class="row"><input class="input" style="flex:1" placeholder="e.g. Does applying for aid hurt my chances?" id="preq" aria-label="Question for the event"><button class="btn" data-act="preq" data-v="${e.id}">Submit</button></div></div>` : ""}
+        ${!e.past && e.source !== "external" ? questionForm(id) : ""}
         ${S.myQs.filter(q=>q.event_id===e.id).map(q=>`<div class="card"><p>${esc(q.body)}</p><span class="small muted">${q.status==="approved"?ic("check")+" Sent to the host":q.status==="rejected"?"Not shared · please keep personal details out":ic("clock")+" Awaiting review · only visible to you"}</span></div>`).join("")}
       </div></div>`;
   }
@@ -526,7 +608,17 @@ window.startCommons = function () {
 
   document.addEventListener("change", ev => { const k=ev.target.dataset.filter; if(k) { S[k]=ev.target.value; rerender(); } });
   document.addEventListener("input", (ev) => {
-    const el = ev.target; const b = el.dataset && el.dataset.bind;
+    const el = ev.target;
+    if (el.id === "preq") {
+      const eventId = el.form.dataset.eventId;
+      const draft = S.questionDrafts.get(eventId);
+      draft.text = el.value;
+      draft.error = "";
+      draft.invalid = false;
+      updateQuestionForm(eventId, draft);
+      return;
+    }
+    const b = el.dataset && el.dataset.bind;
     if (b) {
       const [root, ...rest] = b.split("."); const target = root === "draft" ? S.draft : root === "orgApp" ? S.orgApp : S.ob;
       setPath(target, rest.join("."), el.value);
@@ -536,6 +628,13 @@ window.startCommons = function () {
     if (el.id && el.id.startsWith("auth") && el.type !== "password") S.auth.f[el.id] = el.value;
     if (el.id === "orgSearch") { S.orgSearch=el.value; clearTimeout(S._os); S._os=setTimeout(()=>{ const pos=el.selectionStart; rerender(); const n=$("#orgSearch"); if(n) { n.focus(); n.setSelectionRange(pos,pos); } },200); }
     if (el.id === "feedSearch") { S.search=el.value; clearTimeout(S._fs); S._fs=setTimeout(()=>{ const pos=el.selectionStart; rerender(); const n=$("#feedSearch"); n.focus(); n.setSelectionRange(pos,pos); },200); }
+  });
+
+  document.addEventListener("submit", (ev) => {
+    const form = ev.target;
+    if (form.id !== "event-question") return;
+    ev.preventDefault();
+    return submitQuestion(form.dataset.eventId, $("#preq", form).value);
   });
 
   document.addEventListener("click", (ev) => {
@@ -572,7 +671,6 @@ window.startCommons = function () {
       case "icsall": downloadIcs([...S.registered].map(evById).filter((e) => e && !e.past)); break;
       case "invite": { const url = location.origin + location.pathname + "#/event/" + v; try { navigator.clipboard.writeText(url); } catch (e) { } toast("Event link copied"); break; }
       case "follow": stop(); S.following.has(v) ? S.following.delete(v) : S.following.add(v); STUDENT.following=[...S.following]; if (API.user) API.saveProfile({ following: [...S.following] }).catch(()=>{}); toast(S.following.has(v) ? `Following ${calById(v).name}` : "Unfollowed"); rerender(); break;
-      case "preq": { const i=$("#preq"); const body=i.value.trim(); if(!body) { toast("Write a question first"); break; } if(!API.user) { sessionStorage.setItem("commons-preq-"+v,i.value); verifyModal(v); break; } API.askQuestion(v, body).then(()=>{ S.myQs.unshift({event_id:v, body, status:"pending"}); rerender(); toast("Question sent for review · only you can see it until approved"); }).catch(err=>toast("Couldn't send: "+err.message)); break; }
       case "report": toast("Reported to Commons moderators"); break;
       case "nextstep": API.logClick(v); break;
       // onboarding

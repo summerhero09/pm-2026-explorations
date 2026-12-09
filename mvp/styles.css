@@ -445,7 +445,7 @@ main{max-width:1264px;padding:32px 32px 96px}
 .verification-options small{font-size:11px}
 .verification-page>.subtitle{margin-top:24px;font-size:9px}
 .code-input{font-family:var(--font-mono);letter-spacing:.5em;font-size:24px}
-.error-text{color:var(--error-fg);font-size:13px}
+.error-text,.question-error{color:var(--error-fg);font-size:13px}
 .error-text:empty{display:none}
 .thread-card{display:flex;gap:24px;padding:24px;background:var(--cream-100);border:1px solid var(--pine-200);border-radius:16px;align-items:center}
 .thread-card>a{flex:1}
