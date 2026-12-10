@@ -1,6 +1,6 @@
 This markdown file is human-made (@jellyboston) and consists of a definition of host types and some scraped examples.
 
-**MVP goal:** For each of the six host types, find five hosts and scrape at least one event. For the Commons team's own events we can make them up. Total seed count of events and hosts is 60. 
+**MVP goal:** Find at least one event for each external host. Use seven university hosts, seven foundation hosts, and five each for nonprofit, network, and community. Use one Commons host and write five fictional Commons event concepts. The baseline is 30 organizations and 34 events. Counts in the host subsections take precedence.
 
 # Definitions
 | Host type | When to use it | Example |
@@ -25,6 +25,13 @@ Criteria for choosing hosts:
 3. The only host type that does not need scraping is the events for Commons. Follow the agent instructions in that section
 
 Each host sub-section has agent instructions that list callouts for scraping as well. Refer to these in the scope and apply their constraints in the context of each section.
+
+### Event eligibility
+
+* Collect both upcoming and past free online events that fit the Commons topics and formats and serve a relevant student audience. A hybrid event qualifies if students could attend remotely. Keep in-person-only, paid, or otherwise out-of-scope examples marked `Exclude`.
+* For a past event, verify the original listing and date. A closed registration link is expected. Capture a public recording or official recap when available, and flag any unknown details in Review notes.
+* Fill Geographic relevance for every event row, including excluded examples and Commons concepts. Start with stated eligibility, audience, or the program's documented service area. Use the host's location as a research lead. If the event is broadly applicable and the evidence supports no local focus, use `Nationwide`. Record the source or rationale under Tag or location evidence.
+* Have a sub-agent independently verify every row marked `Needs review` against official sources. Use `Ready` when the relevant checks are resolved, retain `Needs review` for unresolved details, and record the outcome and source in Review notes or Verification notes. Keep fictional Commons concepts clearly labeled and in review until the team confirms a real event.
 
 ## University
 Instructions for agent: host count is SEVEN. you can bring top universities like Yale and Stanford, but the real market are the mid-tier selective schools that "hustle harder" to recruit high-achieving students. As such, pull in universities and their events from around the US that are not only ivy leagues. Do Yale and Stanford and then five regional schools.
