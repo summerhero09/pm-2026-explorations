@@ -27,7 +27,7 @@ Sign in from the person icon at the top right of the live site. These are demo a
 | Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach |
 | Commons team (Review page) | None yet | — | Approves organizations, events, students and questions at \#/admin |
 
-**Don't use the shared student login to test host sign-up.** Applying for an organization turns the account into a host. This happened once (the “Jellyboston College Admissions” test) and was reverted by hand. To test host applications, sign up a fresh account instead.
+**Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
 
 No account has the Commons team role yet, so host-submitted events can't be approved. To give an account the role, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
 
@@ -55,7 +55,7 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 
 | Table | Holds | Who can write |
 | :---- | :---- | :---- |
-| orgs | Host organizations; status pending / verified / rejected; org\_type (university, nonprofit, foundation, community, network, company, commons) | Hosts apply via apply\_org(); only the Commons team changes status |
+| orgs | Host organizations; status pending / verified / rejected; org\_type (university, nonprofit, foundation, community, network, company, commons) | Host accounts apply via apply\_org() (student accounts are refused); only the Commons team changes status |
 | profiles | One per account: role, stage, state, topics, first-gen, need, communities, follows, verification, org\_id, is\_admin | Users edit only their own preference fields. Readable only by the user and admins, never by hosts. |
 | events | Events with next step, join link, speakers (JSON with background tags), audience, regions, decisions, identities, interests, status | Verified hosts insert as pending with a required next step; the team publishes |
 | rsvps | Student RSVPs \+ the “heard of this host before?” answer | Students, own rows, published events only |
@@ -64,7 +64,7 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 
 Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only).
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities.
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host.
 
 ### Event tags (roadmap Theme 2, Project 2)
 
@@ -145,6 +145,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 9 | \#10 | Student accounts are barred from hosting (host pages + apply\_org check); migration students\_cannot\_host |
 | Dec 9 | \#8 | Student community choices in onboarding; recommendation reasons reordered and ranking counts all reasons |
 | Dec 9 | \#7 | Event tags (decision, community, interest, host type) with host-form pickers, feed filters, sample data |
 | Dec 9 | \#6 | Event regions / state matching |

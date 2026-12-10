@@ -498,6 +498,7 @@ ${esc(draft.text)}</textarea>
   function hostPlanLabel() { return S.orgPlan==='Partner' ? 'Partner · annual · demo' : 'Community · free'; }
   function hostGate() {
     if (!API.user) { S.auth.role = "host"; return verification(); }
+    if (API.profile && API.profile.role === "student") return studentCannotHost();
     if (!ORG.cal) return orgVerify();
     if (calById(ORG.cal).status !== "verified") return orgVerify();
     return null;
@@ -589,9 +590,15 @@ ${esc(draft.text)}</textarea>
     return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>A plan for your organization.</h1><p class="muted">Host freely. Pay for deeper reporting when you need it.</p></div><span class="pill outline">${hostPlanLabel()}</span></div><div class="cols2"><section class="card stack"><p class="eyebrow">COMMUNITY</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and host resources</li><li>Registrations and basic attendance counts</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${S.orgPlan==='Free'?badge('Current plan','check','success'):'<button class="btn" data-act="planpreview" data-v="Free">Preview Community plan</button>'}</section><section class="card stack"><p class="eyebrow">PARTNER · ANNUAL SUBSCRIPTION</p><h2>Understand your impact.</h2><p>For organizations running an ongoing college-access program.</p><ul class="plan-features"><li>Everything in Community</li><li>Reports across events and application seasons</li><li>Aggregate audience and engagement trends</li><li>Reporting exports and team reporting tools (proposed)</li></ul><p class="small muted">Proposed billing: one organization, billed yearly. Price to be validated with pilot partners.</p><button class="btn primary" data-act="planpreview" data-v="Partner">${S.orgPlan==='Partner'?'Partner preview active':'Preview Partner plan'}</button><p class="small muted">Demo only · no purchase or billing</p></section></div><section class="card stack" style="margin-top:24px"><h2>Sponsorship is separate.</h2><p>Optional, clearly labeled placements are purchased per campaign. They do not change recommendation ranking or buy faster review.</p><p class="small muted">Commercial programs pay to be featured and are labeled Sponsored. A subscription is never a student-facing trust badge.</p></section>`;
   }
 
+  // Student accounts can't host. Hosts sign up separately with a work email.
+  function studentCannotHost() {
+    return `<div class="verification-page"><section class="verification-card stack"><div class="verification-icon">${ic("lock")}</div><p class="eyebrow">HOST WORKSPACE</p><h1>This is a student account.</h1><p class="muted">Student accounts can't host events or verify an organization. To host, sign out and create a separate host account with your work email.</p><a class="btn primary block" href="#/discover">Back to events</a><button class="btn ghost" data-act="signout">Sign out</button></section></div>`;
+  }
+
   // ---------- ORG VERIFY ----------
   function orgVerify() {
     if (!API.user) { S.auth.role = "host"; return verification(); }
+    if (API.profile && API.profile.role === "student") return studentCannotHost();
     const cal = ORG.cal && calById(ORG.cal), app = S.orgApp, email = API.user.email;
     if (cal && cal.status === "pending") return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>Thanks — we're reviewing ${esc(cal.name)}.</h1><p class="muted">Your work email (${esc(email)}) matched ${esc(cal.domain || "your domain")}. The Commons team checks every organization by hand, usually within one business day. You can create events once it's verified.</p></div></div><section class="card stack"><div class="status">${[['Account created',1],['Work email matches the organization’s domain',1],['Commons reviews the organization',0],['Create your first event',0]].map(([t,d],i)=>`<div class="st ${d?'done':i===2?'now':''}"><span class="n">${d?ic('check'):''}</span><div><b>${t}</b></div></div>`).join('')}</div></section>`;
     if (cal && cal.status === "rejected") return `<div class="empty"><h3>We couldn't verify ${esc(cal.name)}.</h3><p>Reply to the Commons team email or write to us so we can take another look.</p></div>`;
