@@ -652,6 +652,12 @@ body:not(.demo) .prototype-bar{display:none}
 /* Student preference setup and explainable recommendations. */
 .onboarding-flow{max-width:680px;display:grid;gap:24px;margin:24px auto}
 .onboarding-flow .steps{margin:0}.onboarding-flow h1{font-size:32px}
+.onboarding-org-filters{gap:12px}
+.onboarding-org-filters [hidden]{display:none}
+@media(max-width:767px){
+  .onboarding-org-filters{display:grid;grid-template-columns:minmax(0,1fr)}
+  .onboarding-org-filters button{justify-self:start}
+}
 .onboarding-topics{display:grid;gap:12px;grid-template-columns:1fr 1fr}
 .onboarding-topics .opt{justify-content:space-between}
 .background-choice{border:0;padding:0;margin:0;min-width:0}

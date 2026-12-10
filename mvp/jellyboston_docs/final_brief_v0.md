@@ -131,6 +131,26 @@ P3: top priority
 * **FEAT-022 [done]** Past events (implemented). Retain ended online events on organization pages under “Past events” and show each event’s recording status.
 * **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys: personalize the feed as the test student (state, community choices), try the new filters, suggest a host from the Organizations page, create an event with tags as the test host, and approve it from the Review page.  
 * **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
+* **FEAT-023** Based off of user feedback, add a search bar and filter dropdown to the third onboarding stage (student chooses organizations to follow). Model it after the same search bar and dropdown filter components in the 'Organizations' tab: "Search organizations or programs" search bar and "All organizations types" dropdown. Fit to be consistent with the onboarding modal styling.
+* **FIX-001** I observed the following bug when I performed this workflow:
+```md
+<workflow>
+Context: exploring the commons review account with the credentials  student@commons-demo.org and password 123456789.
+1. Sign in with the commons review account
+2. Click on `For hosts` to switch to the Student View. 
+3. Bug: Modal pops up saying that the Commons review account is a student account and cannot access the host workspace. 
+<error_message>
+HOST WORKSPACE
+This is a student account.
+Student accounts can't host events or verify an organization. To host, sign out and create a separate host account with your work email.
+</error_message>
+
+Solution: 
+* Determine if there is a third category type in the Supabase for review accounts. If not, create a new account type called 'Commons' and assign our student demo account with it
+* Commons should essentially copy the viewing permissions of the host. As a Commons Reviewer, we should be able to toggle between Student and Host view. We add a Commons account type however to decouple reviewing from host.
+</workflow>
+```
+* **FEAT-024** For this feature, please work off the following prompt and context. Based off of user feedback, we were given a feature suggestion for stage 2 of the onboarding process in the "A little more context · optional" section. Right now, under the "Communities you'd like events for" section, there is only 'LGBTQ+' and 'Cultural & affinity' which is quite sparse. Recommend more categories for the developer to explore, but do not implement yet. It was also suggested to add an 'Academic interests' header to obtain the students' academic interests. Options could be, for example: 'STEM', 'Arts and humanities', 'Law', 'I'm not sure yet'. Even 'I'm not sure yet' is helpful as it can be used as a tag for events that are focused on students that want to help them find their major down the line. Again, recommend an implementation for this be do not act before the developer gives approval. In the implementation plan, please closely detail the downstream effects of adding these new datapoints for the user. Specifically, what would we need to update with our weights, how would it affect the ranking algoruthm, etc.? What are design decisions that need to be made as these new tags may impact ranking? Do we need to retag some events moving forward? 
 
 P2: medium priority
 

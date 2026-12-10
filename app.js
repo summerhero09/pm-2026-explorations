@@ -84,6 +84,18 @@ window.startCommons = function () {
   }
   const ORG_TYPES = { university: "Universities & colleges", nonprofit: "Access nonprofits", foundation: "Scholarship foundations", network: "Student & alumni networks", community: "Community programs", commons: "Commons team" };
   const ORG_DETAILS = new Proxy({}, { get: (_, id) => { const c = CALENDARS.find((x) => x.id === id); return c ? { type: c.type, photo: c.photo } : undefined; } });
+
+  function matchingOrganizations(organizations, search, type) {
+    const query = search.toLowerCase();
+    return organizations.filter((c) =>
+      (type === "all" || c.type === type) && `${c.name} ${c.kind} ${c.blurb}`.toLowerCase().includes(query));
+  }
+
+  function organizationFilterControls({ search, type, searchId, filterKey, types = Object.entries(ORG_TYPES) }) {
+    return `<div class="search-box">${ic("search")}<input id="${searchId}" aria-label="Search organizations" placeholder="Search organizations or programs" value="${esc(search)}"></div>
+      <label class="compact-select"><span class="sr-only">Organization type</span><select data-filter="${filterKey}"><option value="all">All organization types</option>${types.map(([key, label]) => `<option value="${key}" ${type === key ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
+  }
+
   const stockPhoto = (name, cls = "") => `<img class="stock-photo ${cls}" src="assets/${name}.jpg" alt="" loading="lazy" width="1000" height="667">`;
   const evCover = (e) => {
     const photo = e.cover || ORG_DETAILS[e.cal]?.photo;
@@ -119,7 +131,7 @@ window.startCommons = function () {
     orgType: "all", orgSearch: "", search: "", verifyMethod: "email", verifyStage: "start", pending: [], topic: "all", forYou: false, fmt: "all", src: "all", loc: "all", decisions: "all", identities: "all", interests: "all", stage: "all", etype: "all", host: "all", moreFilters: false, pickDay: null,
     calMonth: [2027, 2],
     
-    ob: { step: 1, grade: STUDENT.grade || "Junior", state: STUDENT.state || "", fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics), follow: new Set(STUDENT.following), communities: new Set(STUDENT.communities || []) },
+    ob: { step: 1, grade: STUDENT.grade || "Junior", state: STUDENT.state || "", fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics), follow: new Set(STUDENT.following), communities: new Set(STUDENT.communities || []), orgSearch: "", orgType: "all" },
     hostStep: 1, hostError: "", orgConsent: false, orgApp: { name: "", domain: (API.user && API.user.email || "").split("@")[1] || "", website: "", type: "nonprofit", kind: "" },
     auth: { mode: "signup", role: "student", method: "email", error: "", busy: false, sent: false, f: {} },
     stats: {}, hostQs: {}, adminQ: null, myQs: [], questionDrafts: new Map(),
@@ -283,6 +295,24 @@ window.startCommons = function () {
   function closeModal() { const m = $("#modal"); if (m) m.remove(); }
 
   // ---------- ONBOARDING ----------
+  const onboardingOrganizations = () => CALENDARS.filter((c) => c.id !== "commons" && c.status === "verified");
+
+  function onboardingOrganizationRows(organizations) {
+    if (!organizations.length) return '<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p></div>';
+    return organizations.map((c) => {
+      const following = S.ob.follow.has(c.id);
+      return `<div class="card flat row between"><div class="org">${logo(c)}<div><b>${esc(c.name)}</b><p class="small muted">${esc(c.kind)}</p></div></div><button class="btn sm" aria-label="${following ? "Unfollow" : "Follow"} ${esc(c.name)}" aria-pressed="${following}" data-act="obfollow" data-v="${c.id}">${following ? ic("check") + " Following" : "Follow"}</button></div>`;
+    }).join("");
+  }
+
+  function updateOnboardingOrganizationResults() {
+    const { orgSearch, orgType } = S.ob;
+    const list = matchingOrganizations(onboardingOrganizations(), orgSearch, orgType);
+    $("#onboardingOrgResults").innerHTML = onboardingOrganizationRows(list);
+    $("#onboardingOrgStatus").textContent = `${list.length} organization${list.length === 1 ? "" : "s"} found`;
+    $("#onboardingOrgReset").hidden = !orgSearch && orgType === "all";
+  }
+
   function onboarding() {
     const o=S.ob;
     const next=(step,label='Continue')=>`<button class="btn primary" data-act="ob" data-v="${step}">${label} ${ic('chevR')}</button>`;
@@ -298,7 +328,16 @@ window.startCommons = function () {
       body=`<h1>Start where you are.</h1><p class="muted">A few choices to find the people and events that fit you.</p><div class="stack"><label class="field">Your application stage</label>${choice('grade','Junior','Junior · building my list','Explore colleges, costs, and stories from current students.')}${choice('grade','Senior','Senior · getting ready to apply','Find application help, financial aid guidance, and visits.')}${choice('grade','Other','Still exploring','Browse without choosing a stage.')}<label class="field">Location <span class="small muted">Optional</span><select class="input" data-bind="ob.state">${locationOptions}</select></label></div>`;
     }
     if(o.step===2) body=`<h1>What would help you most?</h1><p class="muted">Pick any topics. You can change these later.</p><div class="onboarding-topics">${Object.entries(TOPICS).map(([key,t])=>`<button class="opt ${o.topics.has(key)?'on':''}" data-act="obtopic" data-v="${key}" aria-pressed="${o.topics.has(key)}"><span>${t.label}</span>${o.topics.has(key)?ic('check'):ic('plus')}</button>`).join('')}</div><section class="card stack"><h3>A little more context · optional</h3><p class="small muted">Used for recommendations, not shared with hosts individually. Leave these unanswered if you prefer.</p>${background('fg','First in your family to go to college?')}${background('fw','Interested in support for students with financial need?')}<fieldset class="background-choice"><legend>Communities you'd like events for</legend><div class="chips">${Object.entries(STUDENT_COMMUNITIES).map(([k,l])=>`<button class="chip ${o.communities.has(k)?'on':''}" aria-pressed="${o.communities.has(k)}" data-act="obcomm" data-v="${k}">${esc(l)}</button>`).join('')}</div><p class="small muted">Pick any or none. Only used to rank your feed, never shown to hosts.</p></fieldset></section>`;
-    if(o.step===3) body=`<h1>Find your people.</h1><p class="muted">Follow colleges and organizations to see their events. Choose any—or none.</p><div class="stack-s">${CALENDARS.filter(c=>c.id!=='commons'&&c.status==='verified').map(c=>`<div class="card flat row between"><div class="org">${logo(c)}<div><b>${esc(c.name)}</b><p class="small muted">${esc(c.kind)}</p></div></div><button class="btn sm" aria-label="${o.follow.has(c.id)?'Unfollow':'Follow'} ${esc(c.name)}" aria-pressed="${o.follow.has(c.id)}" data-act="obfollow" data-v="${c.id}">${o.follow.has(c.id)?ic('check')+' Following':'Follow'}</button></div>`).join('')}</div><div class="card mist-card"><h3>Your feed, your way</h3><p class="small">${o.grade==='Other'?'Exploring college':esc(o.grade)+' year'} · ${o.topics.size} topics · ${o.follow.size} organizations</p><p class="small muted">You can browse now. Verification is only needed to RSVP or ask a question.</p></div>`;
+    if (o.step === 3) {
+      const available = onboardingOrganizations();
+      const list = matchingOrganizations(available, o.orgSearch, o.orgType);
+      const types = Object.entries(ORG_TYPES).filter(([key]) => available.some((c) => c.type === key));
+      body = `<h1>Find your people.</h1><p class="muted">Follow colleges and organizations to see their events. Choose any—or none.</p>
+        <div><div class="org-filters onboarding-org-filters">${organizationFilterControls({ search: o.orgSearch, type: o.orgType, searchId: "onboardingOrgSearch", filterKey: "onboardingOrgType", types })}
+          <button id="onboardingOrgReset" class="btn ghost" type="button" data-act="obclearorg" ${!o.orgSearch && o.orgType === "all" ? "hidden" : ""}>Reset filters</button>
+        </div><p id="onboardingOrgStatus" class="sr-only" role="status"></p><div id="onboardingOrgResults" class="stack-s">${onboardingOrganizationRows(list)}</div></div>
+        <div class="card mist-card"><h3>Your feed, your way</h3><p class="small">${o.grade==='Other'?'Exploring college':esc(o.grade)+' year'} · ${o.topics.size} topics · ${o.follow.size} organizations</p><p class="small muted">You can browse now. Verification is only needed to RSVP or ask a question.</p></div>`;
+    }
     return `<div class="ob onboarding-flow"><div class="row between"><p class="eyebrow">MAKE COMMONS YOURS · ${o.step} OF 3</p><a class="text-link small" href="#/discover">Skip for now</a></div><div class="steps" aria-label="Step ${o.step} of 3">${[1,2,3].map(i=>`<i class="${i<=o.step?'on':''}"></i>`).join('')}</div>${body}<div class="row between"><div>${o.step>1?`<button class="btn ghost" data-act="ob" data-v="${o.step-1}">${ic('chevL')} Back</button>`:''}</div>${o.step<3?next(o.step+1):'<button class="btn primary" data-act="obdone">Show my feed '+ic('chevR')+'</button>'}</div></div>`;
   }
 
@@ -535,9 +574,9 @@ ${esc(draft.text)}</textarea>
 
   // ---------- CALENDARS ----------
   function calendars() {
-    const list=CALENDARS.filter(c=>c.status==="verified"&&(S.orgType==="all" || ORG_DETAILS[c.id]?.type===S.orgType) && (c.name+" "+c.kind+" "+c.blurb).toLowerCase().includes(S.orgSearch.toLowerCase()));
+    const list = matchingOrganizations(CALENDARS.filter((c) => c.status === "verified"), S.orgSearch, S.orgType);
     return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${!(API.profile && API.profile.role === "host") ? `<button class="btn" data-act="suggesthost">${ic("plus")}Suggest a host</button>` : ""}</div>
-    <div class="org-filters"><div class="search-box">${ic("search")}<input id="orgSearch" aria-label="Search organizations" placeholder="Search organizations or programs" value="${esc(S.orgSearch)}"></div><label class="compact-select"><span class="sr-only">Organization type</span><select data-filter="orgType"><option value="all">All organization types</option>${Object.entries(ORG_TYPES).map(([k,v])=>`<option value="${k}" ${S.orgType===k?'selected':''}>${v}</option>`).join('')}</select></label>${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
+    <div class="org-filters">${organizationFilterControls({ search: S.orgSearch, type: S.orgType, searchId: "orgSearch", filterKey: "orgType" })}${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
     <p class="results-meta" role="status">${list.length} organization${list.length===1?'':'s'}</p><div class="host-board">${list.map(c=>`<article class="host-card"><a href="#/calendar/${c.id}"><div class="org-cover">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div><div class="org-card-body"><div class="row between">${logo(c,44)}<span class="org-verified" title="${esc(c.verify)}">${badge('Verified','shield','success')}</span></div><p class="eyebrow">${esc(c.kind)}</p><h2>${esc(c.name)}</h2><p class="muted small">${esc(c.blurb)}</p><div class="host-counts"><span>${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} events</span>${ic('chevR')}</div></div></a><div class="org-card-footer"><button class="btn block ${S.following.has(c.id)?'':'primary'}" data-act="follow" data-v="${c.id}">${ic(S.following.has(c.id)?'check':'plus')}${S.following.has(c.id)?'Following':'Follow organization'}</button></div></article>`).join('')}</div>${!list.length?'<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p><button class="btn" data-act="clearorg">Reset filters</button></div>':''}`;
   }
 
@@ -805,11 +844,22 @@ ${esc(draft.text)}</textarea>
   function setPath(obj, path, val) { const ks = path.split("."); let o = obj; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = val; }
 
   document.addEventListener("change", ev => {
-    const k = ev.target.dataset.filter; if (k) { S[k] = ev.target.value; rerender(); return; }
+    const k = ev.target.dataset.filter;
+    if (k === "onboardingOrgType") {
+      S.ob.orgType = ev.target.value;
+      updateOnboardingOrganizationResults();
+      return;
+    }
+    if (k) { S[k] = ev.target.value; rerender(); return; }
     if (ev.target.id === "regionAdd" && ev.target.value && S.draft) { const st = ev.target.value; if (US_STATES.includes(st) && !(S.draft.regions || []).includes(st)) S.draft.regions = [...(S.draft.regions || []), st]; rerender(); }
   });
   document.addEventListener("input", (ev) => {
     const el = ev.target;
+    if (el.id === "onboardingOrgSearch") {
+      S.ob.orgSearch = el.value;
+      updateOnboardingOrganizationResults();
+      return;
+    }
     if (el.id === "preq") {
       const eventId = el.form.dataset.eventId;
       const draft = S.questionDrafts.get(eventId);
@@ -886,9 +936,21 @@ ${esc(draft.text)}</textarea>
       case "obcomm": if (STUDENT_COMMUNITIES[v]) { S.ob.communities.has(v) ? S.ob.communities.delete(v) : S.ob.communities.add(v); rerender(); } break;
       case "obtopic": S.ob.topics.has(v) ? S.ob.topics.delete(v) : S.ob.topics.add(v); rerender(); break;
       case "obfollow": S.ob.follow.has(v) ? S.ob.follow.delete(v) : S.ob.follow.add(v); rerender(); break;
+      case "obclearorg": {
+        S.ob.orgSearch = "";
+        S.ob.orgType = "all";
+        const search = $("#onboardingOrgSearch");
+        search.value = "";
+        $('[data-filter="onboardingOrgType"]').value = "all";
+        updateOnboardingOrganizationResults();
+        search.focus();
+        break;
+      }
       case "obdone": S.following = new Set(S.ob.follow); STUDENT.following=[...S.following]; STUDENT.topics = [...S.ob.topics]; STUDENT.grade = S.ob.grade; STUDENT.state=S.ob.state; STUDENT.fg=S.ob.fg; STUDENT.fw=S.ob.fw; STUDENT.communities=[...S.ob.communities];
         STUDENT.tags = studentTags(STUDENT);
         if (API.user) API.saveProfile({ stage: S.ob.grade, state: S.ob.state || null, topics: [...S.ob.topics], first_gen: S.ob.fg || null, need: S.ob.fw || null, communities: [...S.ob.communities], following: [...S.ob.follow] }).catch(err=>toast("Couldn't save preferences: "+err.message));
+        S.ob.orgSearch = "";
+        S.ob.orgType = "all";
         S.personalized=true; S.forYou=true; S.search=''; S.topic='all'; S.fmt='all'; S.src='all'; S.loc='all'; S.decisions=S.identities=S.interests=S.stage=S.etype=S.host='all'; S.pickDay=null; S.ob.step=1; go("#/discover"); break;
       // host
       case "dset": S.draft[el.dataset.k] = v; rerender(); break;
