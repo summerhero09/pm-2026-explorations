@@ -2,7 +2,7 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 9, 2026 (after PR #10).
+Last updated: Dec 9, 2026 (after PR #12).
 
 ## Links and access
 
@@ -61,10 +61,13 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 | rsvps | Student RSVPs \+ the “heard of this host before?” answer | Students, own rows, published events only |
 | next\_step\_clicks | One row per next-step click | Anyone, write-only |
 | event\_questions | Questions sent ahead of an event | Students write; the host's org and the team read |
+| host\_suggestions | Hosts suggested by students: org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed) | Students add via suggest\_host() only; they read their own rows. The team reads all and changes status. |
 
-Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only).
+Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only), suggest\_host (student accounts only, 5 a day, marks repeat contact emails as duplicates).
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host.
+Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase): sends one invite email per suggested contact through Resend. It needs secrets RESEND\_API\_KEY and INVITE\_FROM (optional INVITE\_REPLY\_TO, SITE\_URL) set in Supabase → Edge Functions → Secrets. Until they're set, suggestions stay “queued” and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
+
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions.
 
 ### Event tags (roadmap Theme 2, Project 2)
 
@@ -103,9 +106,11 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * Event page for hosts: RSVPs, % of attendees new to the host, next-step clicks, questions sent ahead. Totals only, never individual students.  
 * Plan page compares the free plan with the proposed Partner plan; preview only, no billing.
 
+* Suggest a host: on the Organizations page (\#/calendars), signed-in students can click “Suggest a host” and enter the organization, contact name and email, website and an optional note, and confirm it's OK to email them once. The contact gets one invite email with a link to the host sign-up (\#/host). The email never names the student, and each address is emailed at most once.
+
 **Commons team**
 
-* Review page (\#/admin): approve or reject pending organizations, events, students and questions.
+* Review page (\#/admin): approve or reject pending organizations, events, students and questions. A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
 
 ## Priority List
 
@@ -117,6 +122,8 @@ P3: top priority
 * **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
 
 P2: medium priority
+
+* **FEAT-015** Turn on automatic host-invite emails: pick a sender (e.g. a Resend account with a domain we control), then set RESEND\_API\_KEY and INVITE\_FROM in Supabase. Until then, send queued suggestions by hand from the Review page.
 
 * **FEAT-012** \$100 payment (due Dec 21): add a Stripe Payment Link button (or take payment outside the app) on the host Plan page for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
 * **FEAT-005** \[Post-MVP\] Personalization gaps: ranking doesn't use past RSVPs (the roadmap says it should); it's still a count of matching reasons, with no weights.
@@ -145,6 +152,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 9 | \#12 | Students can suggest hosts (Organizations page pop-up); invite-host email function; Review page list; migration host\_suggestions |
 | Dec 9 | \#10 | Student accounts are barred from hosting (host pages + apply\_org check); migration students\_cannot\_host |
 | Dec 9 | \#8 | Student community choices in onboarding; recommendation reasons reordered and ranking counts all reasons |
 | Dec 9 | \#7 | Event tags (decision, community, interest, host type) with host-form pickers, feed filters, sample data |

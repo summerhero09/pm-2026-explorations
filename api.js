@@ -131,6 +131,31 @@
       const { error } = await sb.rpc("admin_review", { p_kind: kind, p_id: String(id), p_decision: decision });
       if (error) throw error;
     },
+    // Student suggests a host. suggest_host() validates and rate-limits; invite-host emails them once.
+    async suggestHost(f) {
+      const { data, error } = await sb.rpc("suggest_host", { p_org: f.org, p_name: f.name, p_email: f.email, p_website: f.website, p_note: f.note });
+      if (error) throw error;
+      const row = (Array.isArray(data) ? data[0] : data) || {};
+      if (row.status !== "queued") return row;
+      const { data: sent } = await sb.functions.invoke("invite-host", { body: { id: row.id } });
+      return { ...row, ...(sent || {}) };
+    },
+    async hostSuggestions() {
+      const { data, error } = await sb.from("host_suggestions").select("*").order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      return data;
+    },
+    async sendInvite(id) {
+      const { data, error } = await sb.functions.invoke("invite-host", { body: { id } });
+      if (error) throw error;
+      return data;
+    },
+    async setSuggestionStatus(id, status) {
+      const patch = { status };
+      if (status === "emailed") patch.emailed_at = new Date().toISOString();
+      const { error } = await sb.from("host_suggestions").update(patch).eq("id", id);
+      if (error) throw error;
+    },
     mapEvent, mapOrg
   };
 
