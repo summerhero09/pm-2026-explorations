@@ -658,6 +658,12 @@ body:not(.demo) .prototype-bar{display:none}
 .background-choice legend{font-size:13px;margin-bottom:8px}
 .personalization-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px;padding:16px 0;border-top:1px solid var(--pine-200);border-bottom:1px solid var(--pine-200);font-size:13px}
 .recommendation-reason{color:var(--pine-700);margin-top:12px}
+.exploration-feed{margin:24px 0;padding-top:16px;border-top:1px solid var(--pine-200)}
+.exploration-heading{position:relative;display:flex;align-items:center;margin-bottom:12px}
+.exploration-info{display:inline-flex}
+.exploration-info .icon-btn svg{width:16px;height:16px}
+.exploration-tooltip{position:absolute;left:0;top:100%;z-index:30;width:min(280px,100%);padding:10px 12px;background:var(--pine-100);color:var(--pine-900);border:1px solid var(--pine-200);border-radius:var(--radius-sm);box-shadow:var(--elevation-1);font-size:13px;line-height:1.4}
+.exploration-feed+hr{border-top-color:var(--pine-200)}
 @media(max-width:767px){.onboarding-flow{margin:12px 0}.onboarding-topics{grid-template-columns:1fr}.personalization-bar{align-items:start;flex-direction:column}.onboarding-flow .card.row .org{flex:1;min-width:0}.onboarding-flow .card.row .btn{flex-shrink:0}}
 
 /* Host event creation and organization plan. */

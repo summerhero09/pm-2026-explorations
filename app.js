@@ -22,7 +22,7 @@ window.startCommons = function () {
   const fmtLongDay = (d) => `${DOWL[d.getDay()]}, ${MONTH[d.getMonth()]} ${d.getDate()}`;
   const fmtTime = (d) => { let h = d.getHours(), m = d.getMinutes(); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; };
   const daysUntil = (d) => Math.ceil((d - TODAY) / 86400000);
-  const endTime = (e) => new Date(evDate(e).getTime() + e.mins * 60000);
+  const endTime = (e) => new Date((e.startsAt ? Date.parse(e.startsAt) : evDate(e).getTime()) + e.mins * 60000);
 
   const calById = (id) => CALENDARS.find((c) => c.id === id) || { id, name: "Organization", kind: "", tone: "ink", verify: "", blurb: "", followers: 0 };
   const evById = (id) => EVENTS.find((e) => e.id === id);
@@ -37,6 +37,7 @@ window.startCommons = function () {
   const TONES = { green: ["#E0E7EC", "#344847", "#B2C2CF"], red: ["#F5F4D8", "#344847", "#D1C406"], blue: ["#B2C2CF", "#344847", "#E0E7EC"], yellow: ["#F5F4D8", "#344847", "#D1C406"], plum: ["#E0E7EC", "#344847", "#B2C2CF"], ink: ["#344847", "#F5F4D8", "#647171"] };
 
   const ICONS = {
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -126,22 +127,84 @@ window.startCommons = function () {
   };
 
   // ---------- recommendation ----------
-  // All reasons an event fits this student, most specific first. Cards show the first two; ranking counts all of them.
-  function reasonsFor(e) {
-    const r = [], ids = e.identities || [], mine = STUDENT.communities || [];
-    if (STUDENT.state && (e.regions || []).includes(STUDENT.state)) r.push(`you're in ${STUDENT.state}`);
-    if (ids.includes("lgbtq") && mine.includes("lgbtq")) r.push("you asked for LGBTQ+ events");
-    else if (ids.includes("affinity") && mine.includes("affinity")) r.push("you asked for cultural and affinity events");
-    if (S.following.has(e.cal)) r.push(`you follow ${calById(e.cal).name}`);
-    if (ids.includes("firstgen") && STUDENT.tags.includes("fgli")) r.push("it's for first-gen students like you");
-    else if (ids.includes("fgli") && (STUDENT.tags.includes("fgli") || STUDENT.tags.includes("income"))) r.push("it's for first-gen and lower-income students");
-    else if ((e.speakers || []).some((m) => (m.tags || []).includes("first-gen")) && STUDENT.tags.includes("fgli")) r.push("a speaker is first-gen like you");
-    (e.tags || []).forEach((t) => { if (STUDENT.tags.includes(t) && TAG_WHY[t]) r.push(TAG_WHY[t]); });
-    if (STUDENT.topics.includes(e.topic)) r.push(`you picked ${TOPICS[e.topic].short.toLowerCase()}`);
-    return r;
+  const EXPLORATION_DECISIONS = new Map([
+    ["aid", ["aid"]],
+    ["apps", ["essays", "edrd"]],
+    ["choosing", ["list"]]
+  ]);
+
+  function preferenceReasons(e) {
+    const reasons = [], identities = e.identities || [], communities = STUDENT.communities || [];
+    const matches = (e.tags || []).filter((tag) => STUDENT.tags.includes(tag) && Object.hasOwn(TAG_WHY, tag));
+    if (STUDENT.state && (e.regions || []).includes(STUDENT.state)) {
+      reasons.push({ points: 3, text: `you're in ${STUDENT.state}` });
+    }
+    if (identities.includes("lgbtq") && communities.includes("lgbtq")) {
+      reasons.push({ points: 3, text: "you asked for LGBTQ+ events" });
+    } else if (identities.includes("affinity") && communities.includes("affinity")) {
+      reasons.push({ points: 3, text: "you asked for cultural and affinity events" });
+    }
+    if (STUDENT.topics.includes(e.topic)) {
+      reasons.push({ points: 3, text: `you picked ${TOPICS[e.topic].short.toLowerCase()}` });
+    }
+    if (S.following.has(e.cal)) reasons.push({ points: 2, text: `you follow ${calById(e.cal).name}` });
+    const stage = matches.find((tag) => Object.hasOwn(STAGES, tag));
+    if (stage) reasons.push({ points: 1, text: TAG_WHY[stage] });
+    const firstGen = STUDENT.tags.includes("fgli");
+    const background = matches.find((tag) => !Object.hasOwn(STAGES, tag));
+    let backgroundReason = background ? TAG_WHY[background] : "";
+    if (identities.includes("firstgen") && firstGen) {
+      backgroundReason = "it's for first-gen students like you";
+    } else if (identities.includes("fgli") && (firstGen || STUDENT.tags.includes("income"))) {
+      backgroundReason = "it's for first-gen and lower-income students";
+    } else if (firstGen && (e.speakers || []).some((m) => (m.tags || []).includes("first-gen"))) {
+      backgroundReason = "a speaker is first-gen like you";
+    }
+    if (backgroundReason) reasons.push({ points: 1, text: backgroundReason });
+    return reasons;
   }
-  const whyFor = (e) => reasonsFor(e).slice(0, 2);
-  const score = (x) => reasonsFor(x).length;
+
+  function explorationMatch(event) {
+    for (const topic of STUDENT.topics) {
+      const decision = EXPLORATION_DECISIONS.get(topic)?.find((tag) => event.decisions?.includes(tag));
+      if (decision) return { topic, decision };
+    }
+    return null;
+  }
+
+  function discoverLists(events, now) {
+    const main = [], exploration = [];
+    if (!S.forYou) return { main: events.map((event) => ({ event })), exploration };
+    const pastTopics = new Set(EVENTS.filter((event) =>
+      S.registered.has(event.id) && event.status === "published" && endTime(event) <= now
+    ).map((event) => event.topic));
+    const requirePreferenceMatch = STUDENT.tags.length || STUDENT.topics.length || STUDENT.communities?.length || S.following.size;
+    for (const event of events) {
+      const reasons = preferenceReasons(event);
+      if (requirePreferenceMatch && !reasons.length) {
+        if (exploration.length < 2) {
+          const match = explorationMatch(event);
+          if (match) {
+            const topic = TOPICS[match.topic].label;
+            const decision = EVENT_TAGS.decisions.options[match.decision];
+            exploration.push({ event, reason: `You picked ${topic}, and this event is tagged ${decision}.` });
+          }
+        }
+        continue;
+      }
+      if (pastTopics.has(event.topic)) {
+        reasons.push({ points: 1, text: `you RSVP’d to a past event about ${TOPICS[event.topic].short.toLowerCase()}` });
+      }
+      main.push({
+        event,
+        score: reasons.reduce((sum, reason) => sum + reason.points, 0),
+        reason: reasons.length ? `Because ${reasons.slice(0, 2).map((reason) => reason.text).join(" and ")}` : ""
+      });
+    }
+    // The input is already chronological, and stable sorting preserves that order for tied scores.
+    main.sort((a, b) => b.score - a.score);
+    return { main, exploration };
+  }
 
   // ---------- chrome ----------
   const NAV = {
@@ -188,6 +251,26 @@ window.startCommons = function () {
     for (const [re, fn] of routes) { const m = path.match(re); if (m) { html = fn(...m.slice(1)); break; } }
     $("#app").innerHTML = topbar(path) + `<main>${html}</main>`;
     document.querySelectorAll(".icon-btn[title]").forEach(el=>el.dataset.tooltip=el.title);
+    const info = $(".exploration-info");
+    if (info) {
+      const button = $("button", info);
+      const tooltip = $("#exploration-tooltip", info);
+      const show = (open) => { tooltip.hidden = !open; };
+      info.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch") show(true);
+      });
+      info.addEventListener("pointerleave", () => {
+        if (!button.matches(":focus-visible")) show(false);
+      });
+      button.addEventListener("focus", () => {
+        if (button.matches(":focus-visible")) show(true);
+      });
+      button.addEventListener("blur", () => show(false));
+      button.addEventListener("click", () => show(tooltip.hidden));
+      button.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") show(false);
+      });
+    }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", render);
@@ -220,8 +303,8 @@ window.startCommons = function () {
   }
 
   // ---------- DISCOVER ----------
-  function filteredEvents() {
-    let list = EVENTS.filter((e) => !e.past && e.status === "published");
+  function filteredEvents(now) {
+    let list = EVENTS.filter((e) => e.status === "published" && endTime(e) > now);
     if (S.search) list = list.filter(e => [e.title, TOPICS[e.topic].label, calById(e.cal).name, e.type, ...tagLabels(e, "decisions"), ...tagLabels(e, "identities"), ...tagLabels(e, "interests")].join(" ").toLowerCase().includes(S.search.toLowerCase()));
     ["decisions", "identities", "interests"].forEach((cat) => { if (S[cat] !== "all") list = list.filter((e) => (e[cat] || []).includes(S[cat])); });
     if (S.stage !== "all") list = list.filter((e) => (e.tags || []).includes(S.stage));
@@ -232,13 +315,12 @@ window.startCommons = function () {
     if (S.fmt === "live") list = list.filter((e) => !e.recorded);
     if (S.src !== "all") list = list.filter((e) => (S.src === "external" ? e.source === "external" : e.source !== "external"));
     if (S.loc === "mine" && STUDENT.state) list = list.filter((e) => (e.regions || []).includes(STUDENT.state));
-    if (S.forYou && (STUDENT.tags.length || STUDENT.topics.length || (STUDENT.communities || []).length || S.following.size)) list = list.filter((e) => score(e) > 0);
     if (S.pickDay) list = list.filter((e) => sameDay(evDate(e), S.pickDay));
-    return list.sort((a, b) => (S.forYou ? score(b)-score(a) : 0) || evDate(a) - evDate(b));
+    return list.sort((a, b) => evDate(a) - evDate(b));
   }
-  function evCard(e, opts = {}) {
+  function evCard(e, { showDate, reason } = {}) {
     const c = calById(e.cal), d = evDate(e);
-    return `<a class="ev" href="#/event/${e.id}"><div><div class="time">${opts.showDate ? fmtDay(d)+' · ' : ''}${fmtTime(d)} ${TZ} <span> / ${e.mins} MIN</span></div><h3>${esc(e.title)}</h3><div class="meta event-org">${logo(c,20)}<span class="org-name">${esc(c.name)}</span><span title="Verified organization">${ic('shield')}</span></div><div class="event-foot">${typeTag(e.type)}<span class="row">${e.source==='external'?`<span title="Hosted externally">${ic('ext')}</span>`:''}${e.recorded?`<span title="Recording included">${ic('video')}</span>`:''}${S.registered.has(e.id)?badge('Going','check','success'):''}${e.demo?badge('Sample','flag','neutral'):''}${e.sponsored?badge('Sponsored','spark','warning'):''}</span></div>${S.forYou && whyFor(e).length?`<p class="small recommendation-reason">${ic("spark")} Because ${esc(whyFor(e).join(" and "))}</p>`:""}</div>${evCover(e)}</a>`;
+    return `<a class="ev" href="#/event/${e.id}"><div><div class="time">${showDate ? fmtDay(d)+' · ' : ''}${fmtTime(d)} ${TZ} <span> / ${e.mins} MIN</span></div><h3>${esc(e.title)}</h3><div class="meta event-org">${logo(c,20)}<span class="org-name">${esc(c.name)}</span><span title="Verified organization">${ic('shield')}</span></div><div class="event-foot">${typeTag(e.type)}<span class="row">${e.source==='external'?`<span title="Hosted externally">${ic('ext')}</span>`:''}${e.recorded?`<span title="Recording included">${ic('video')}</span>`:''}${S.registered.has(e.id)?badge('Going','check','success'):''}${e.demo?badge('Sample','flag','neutral'):''}${e.sponsored?badge('Sponsored','spark','warning'):''}</span></div>${reason?`<p class="small recommendation-reason">${ic("spark")} ${esc(reason)}</p>`:""}</div>${evCover(e)}</a>`;
   }
 
   function miniCal() {
@@ -257,7 +339,20 @@ window.startCommons = function () {
   }
 
   function discover() {
-    const events = true, list = filteredEvents();
+    const now = new Date();
+    const { main, exploration } = discoverLists(filteredEvents(now), now);
+    const renderCards = (entries) => entries.map(({ event, reason }) => evCard(event, { showDate: true, reason })).join("");
+    const feed = exploration.length
+      ? `${renderCards(main.slice(0, 2))}<section class="exploration-feed" aria-labelledby="exploration-title">
+          <div class="exploration-heading">
+            <h3 id="exploration-title">Worth a look</h3>
+            <span class="exploration-info">
+              <button class="icon-btn" type="button" aria-label="About Worth a look" aria-describedby="exploration-tooltip">${ic("info")}</button>
+              <span id="exploration-tooltip" class="exploration-tooltip" role="tooltip" hidden>Explore up to two events that connect a topic you picked to a college decision you might want to learn more about.</span>
+            </span>
+          </div>${renderCards(exploration)}
+        </section><hr>${renderCards(main.slice(2))}`
+      : renderCards(main);
     const select = (key,label,options) => `<label class="compact-select"><span class="sr-only">${label}</span><select data-filter="${key}">${options.map(([v,l])=>`<option value="${v}" ${S[key]===v?'selected':''}>${l}</option>`).join('')}</select></label>`;
     const extra = ['stage','etype','fmt','host','src','loc'].filter(k=>S[k]!=='all').length;
     const active = S.topic!=='all'||S.decisions!=='all'||S.identities!=='all'||S.interests!=='all'||extra||S.pickDay||S.search||S.forYou;
@@ -266,11 +361,11 @@ window.startCommons = function () {
     return `<section class="feed-heading"><div><p class="eyebrow">YOUR NEXT CHAPTER</p><h1>A little guidance.<br>A world of possibility.</h1><p class="muted">Find your people, your answers, and your next step.</p></div><div class="heading-art" aria-hidden="true"><div></div><i></i><b>GROW, TOGETHER.</b></div></section>
     <div class="personalization-bar"><span>${S.personalized?`${ic("spark")} Your picks: ${STUDENT.topics.map(t=>esc(TOPICS[t].short)).join(" · ") || "Explore all topics"}`:"A feed that starts with you."}</span><a class="text-link" href="#/onboarding">${S.personalized?"Edit preferences":"Personalize my feed"} ${ic("chevR")}</a></div>
     <div class="grid2"><section><div class="feed-toolbar"><h2 class="feed-title">${S.forYou?'Events for you':'All events'}</h2><button class="icon-btn ${S.forYou?'selected':''}" data-act="foryou" aria-pressed="${S.forYou}" aria-label="Recommended for you" title="Recommended for you">${ic('spark')}</button></div>
-    <div class="search-box">${ic('search')}<input id="feedSearch" aria-label="Search events or opportunities" placeholder="${events?'Search events, topics, or organizations':'Search opportunities or organizations'}" value="${esc(S.search)}"></div>
+    <div class="search-box">${ic('search')}<input id="feedSearch" aria-label="Search events or opportunities" placeholder="Search events, topics, or organizations" value="${esc(S.search)}"></div>
     <div class="filterbar">${select('topic','Topic',[['all','All topics'],...Object.entries(TOPICS).map(([k,t])=>[k,t.short])])+tagSelect('decisions')+tagSelect('identities')+tagSelect('interests')}<button class="btn ghost sm" data-act="morefilters" aria-expanded="${S.moreFilters}">${S.moreFilters?'Fewer filters':'More filters'}${extra?` (${extra})`:''}</button>${active?'<button class="btn ghost sm" data-act="clearf">Reset</button>':''}</div>
     ${S.moreFilters?`<div class="filterbar">${select('stage','Grade',[['all','Any grade'],...Object.entries(STAGES)])+select('etype','Format',[['all','Any format'],...EVENT_TYPES.map(t=>[t,t])])+select('fmt','Recording',[['all','Live or recorded'],['recorded','Recorded'],['live','Live only']])+select('host','Host type',[['all','Any host'],...Object.entries(HOST_TYPES)])+select('src','Where it is hosted',[['all','Any host site'],['commons','On Commons'],['external','External site']])+(myState?select('loc','State',[['all','Any state'],['mine','For '+esc(myState)]]):'')}</div>`:''}
-    <div class="results-meta"><span>${list.length} ${events?'events':'opportunities'}${S.pickDay?' · '+fmtDay(S.pickDay):''}</span><span>${S.forYou?'FOR YOU':'EXPLORE ALL'}</span></div>
-    ${list.length?list.map(x=>evCard(x,{showDate:true})).join(''):'<div class="empty"><h3>No matches yet.</h3><p>Try another search or reset your filters.</p><button class="btn" data-act="clearf">Reset filters</button></div>'}</section>
+    <div class="results-meta"><span>${main.length + exploration.length} events${S.pickDay?' · '+fmtDay(S.pickDay):''}</span><span>${S.forYou?'FOR YOU':'EXPLORE ALL'}</span></div>
+    ${feed || '<div class="empty"><h3>No matches yet.</h3><p>Try another search or reset your filters.</p><button class="btn" data-act="clearf">Reset filters</button></div>'}</section>
     <aside class="stack">${!S.verified?`<a href="#/verify" class="verify-banner">${ic('shield')}<div><b>Make yourself at home.</b><p>Verify to RSVP and ask questions.</p></div>${ic('chevR')}</a>`:''}${miniCal()}<div class="host-sidebar"><div class="row between"><h3>Following</h3><a class="icon-btn" href="#/calendars" title="Explore organizations" aria-label="Explore organizations">${ic('plus')}</a></div>${[...S.following].filter(id=>CALENDARS.some(c=>c.id===id)).map(calById).map(c=>`<a class="org host-mini" href="#/calendar/${c.id}">${logo(c,36)}<div><b>${esc(c.name)}</b><div class="sub">${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} upcoming events</div></div></a>`).join('')}<a class="text-link" href="#/calendars">Explore organizations ${ic('chevR')}</a></div></aside></div>`;
   }
 

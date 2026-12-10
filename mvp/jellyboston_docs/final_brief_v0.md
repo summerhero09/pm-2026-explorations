@@ -97,7 +97,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * Browse without an account; sign up with a school email, or a counselor's email if the student has no school address. Student status is confirmed by hand on the Review page.  
 * Onboarding (3 skippable steps): application stage, state (all 50), topics, optional first-gen and financial-need questions, optional community choices (LGBTQ+, Cultural & affinity; private, never shown to hosts), organizations to follow. Saved to the profile.  
 * Feed filters: keyword search (also matches tag names); Topic, Decision, Community, Interest up front; under “More filters”: Grade, Format, Recording, Host type, Where it is hosted (on Commons vs external), State; click a calendar day.  
-* “For you” toggle: keeps only events with at least one match and ranks by how many reasons match. Each card shows the top two reasons (“Because you're in Connecticut and it's for first-gen and lower-income students”). Reasons, most specific first: event lists the student's state, event matches a community they chose, org followed, first-gen/FGLI event for a first-gen or aid-seeking student (or a first-gen speaker), grade vs the event's audience, topic picked.  
+* “For you” weights topic, community, and state matches above host follows, application stage, and background. A topic from an ended event the student RSVP’d to adds up to one ranking point. Cards show up to two reasons. “Worth a look” can surface two additional events that pass the active filters and link a chosen topic to an event decision tag.
 * Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
 * RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.  
 * Suggest a host: on the Organizations page (\#/calendars), signed-in students can click “Suggest a host” and enter the organization, contact name and email, website and an optional note, and confirm it's OK to email them once. The contact gets one invite email with a link to the host sign-up (\#/host). The email never names the student, and each address is emailed at most once.  
@@ -139,7 +139,6 @@ P2: medium priority
 * **FEAT-016** Set up a team Gmail account (see Open decisions). Use it as the invite reply-to (INVITE\_REPLY\_TO), the owner of the email sender and Stripe accounts, and a contact address on the site.  
 * **FEAT-015** Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND\_API\_KEY and INVITE\_FROM (and INVITE\_REPLY\_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.  
 * **FEAT-012** \$100 payment (due Dec 21): add a Stripe Payment Link button (or take payment outside the app) on the host Plan page for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
-* **FEAT-005** \[Post-MVP\] Personalization gaps: ranking doesn't use past RSVPs (the roadmap says it should); it's still a count of matching reasons, with no weights.
 
 P1: low priority (After Dec 11)
 
@@ -156,8 +155,11 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 **Post-MVP in the roadmap (don't build now):** follow-up Q\&A threads with anonymous names, fee waiver and cost facts, recap emails and deadline reminders, counselor weekly share links, the reach-new-students boost, and Partner cross-event reporting.
 
+**Post-MVP feature:** Explore generated “Worth a look” explanations from verified catalog evidence. Review generated copy before publishing and use tag templates as the fallback.
+
 ## Done
 
+* **FEAT-005** Weighted recommendations, a capped past-RSVP topic bonus, and up to two “Worth a look” events with tag-based explanations.
 * **FEAT-002** Event tags in the roadmap's 6 categories: tag fields on the host form, feed filters for every category, tags on event pages, all sample events tagged, plus 4 new sample events so every filter value has a match (PR \#7).  
 * **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
 * **FEAT-014** Students choose their own community tags in onboarding (LGBTQ+, Cultural & affinity), private to the student; matching events are recommended. Reasons the student chose (state, community) now show first, and ranking counts all reasons, not just the two on the card (PR \#8).  
@@ -170,6 +172,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 10 | — | FEAT-005: Weighted the “For you” feed, added a capped past-RSVP topic bonus, and added “Worth a look” cards with tag-based explanations. Generated copy is post-MVP. |
 | Dec 10 | — | FEAT-001: Imported the first 11 reviewed organizers and 11 external events into FigmaChi with migration `20261210050409_feat001_real_catalog`. An exact-batch unpublish script is in `supabase/rollbacks/`. |
 | Dec 9 | \#12 | Students can suggest hosts (Organizations page pop-up); invite-host email function; Review page list; migration host\_suggestions |
 | Dec 9 | \#10 | Student accounts are barred from hosting (host pages + apply\_org check); migration students\_cannot\_host |
