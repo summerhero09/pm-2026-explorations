@@ -202,7 +202,10 @@ window.startCommons = function () {
     ).map((event) => event.topic));
     // State and academic choices can satisfy the match gate without activating it by themselves.
     const requirePreferenceMatch = STUDENT.tags.length || STUDENT.topics.length || STUDENT.communities?.length || S.following.size;
+    const stage = STUDENT.tags.find((tag) => Object.hasOwn(STAGES, tag));
     for (const event of events) {
+      const audience = event.tags || [];
+      if (stage && !audience.includes(stage) && audience.some((tag) => Object.hasOwn(STAGES, tag))) continue;
       const reasons = preferenceReasons(event);
       if (requirePreferenceMatch && !reasons.length) {
         if (exploration.length < 2) {

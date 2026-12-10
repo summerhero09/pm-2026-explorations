@@ -2,7 +2,7 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 10, 2026 (FEAT-023, FIX-001, and FEAT-024).
+Last updated: Dec 10, 2026 (FIX-002).
 
 **Status in one line:** the core student and host flows, event tags, location matching, student community choices and host suggestions all work end to end on the live database with sample data. Before the Dec 11 demo we still need real events (Jake's scraper), and a quick click-through of the live site. See **Open decisions** and the **Priority List** below.
 
@@ -106,6 +106,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * Feed filters: keyword search (also matches tag names); Topic, Decision, Community, Interest up front; under “More filters”: Grade, Format, Recording, Host type, Where it is hosted (on Commons vs external), State; click a calendar day.  
 * “For you” weights topic, community, and state matches above host follows, application stage, and background. A topic from an ended event the student RSVP’d to adds up to one ranking point. Cards show up to two reasons. “Worth a look” can surface two additional events that pass the active filters and link a chosen topic to an event decision tag.
 * After FEAT-024 rolls out, step 2 offers private academic preferences and shows new community choices when upcoming events support them. An academic match adds up to 2 points and can qualify an event for **For you**. Students who share only academic interests or state can browse the full filtered list, with matches ranked higher.
+* FIX-002 filters explicit stage mismatches before ranking **For you** or selecting **Worth a look**. A senior won't see a junior-only event in either personalized list. Events for both stages or without a stage tag proceed through the usual matching rules.
 * Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
 * RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.  
 * Suggest a host: on the Organizations page (\#/calendars), signed-in students can click “Suggest a host” and enter the organization, contact name and email, website and an optional note, and confirm it's OK to email them once. The contact gets one invite email with a link to the host sign-up (\#/host). The email never names the student, and each address is emailed at most once.  
@@ -167,6 +168,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 ## Done
 
+* **FIX-002** Filtered explicit stage mismatches from both personalized lists as a follow-up to FEAT-024. [Fix plan and UML](../../sdlc/fix-002-recommendation-stage.md)
 * **FEAT-023** Organization search and type filters in onboarding step 3, with follow selections preserved across filter changes.
 * **FIX-001** Read-only Commons reviewer host preview and submission restrictions. App and migration are ready for database verification and rollout.
 * **FEAT-024** Academic interests, additional community choices, and capped academic matching. App and migration are ready for database verification and rollout. Retagging awaits separate batch review.
@@ -184,6 +186,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 10 | — | FIX-002: Filtered explicit stage mismatches before ranking “For you” or selecting “Worth a look”. “All events” keeps its existing filters. |
 | Dec 10 | — | FIX-001: Added read-only reviewer preview for Commons Demo College. Moderation remains available, and reviewer submissions are blocked in the app and migration. |
 | Dec 10 | — | FEAT-024: Added academic interests, expanded community choices, and a capped academic ranking bonus. Migration and catalog retagging are pending rollout. |
 | Dec 10 | — | FEAT-023: Added search and type filters to onboarding step 3. Filter changes preserve follow selections. |
