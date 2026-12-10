@@ -2,7 +2,9 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 9, 2026 (after PR #8).
+Last updated: Dec 9, 2026, 11 pm (after PR \#12).
+
+**Status in one line:** the core student and host flows, event tags, location matching, student community choices and host suggestions all work end to end on the live database with sample data. Before the Dec 11 demo we still need real events (Jake's scraper), someone with the Commons team role, and a quick click-through of the live site. See **Open decisions** and the **Priority List** below.
 
 ## Links and access
 
@@ -27,7 +29,7 @@ Sign in from the person icon at the top right of the live site. These are demo a
 | Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach |
 | Commons team (Review page) | None yet | — | Approves organizations, events, students and questions at \#/admin |
 
-**Don't use the shared student login to test host sign-up.** Applying for an organization turns the account into a host. This happened once (the “Jellyboston College Admissions” test) and was reverted by hand. To test host applications, sign up a fresh account instead.
+**Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
 
 No account has the Commons team role yet, so host-submitted events can't be approved. To give an account the role, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
 
@@ -55,16 +57,19 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 
 | Table | Holds | Who can write |
 | :---- | :---- | :---- |
-| orgs | Host organizations; status pending / verified / rejected; org\_type (university, nonprofit, foundation, community, network, company, commons) | Hosts apply via apply\_org(); only the Commons team changes status |
+| orgs | Host organizations; status pending / verified / rejected; org\_type (university, nonprofit, foundation, community, network, company, commons) | Host accounts apply via apply\_org() (student accounts are refused); only the Commons team changes status |
 | profiles | One per account: role, stage, state, topics, first-gen, need, communities, follows, verification, org\_id, is\_admin | Users edit only their own preference fields. Readable only by the user and admins, never by hosts. |
 | events | Events with next step, join link, speakers (JSON with background tags), audience, regions, decisions, identities, interests, status | Verified hosts insert as pending with a required next step; the team publishes |
 | rsvps | Student RSVPs \+ the “heard of this host before?” answer | Students, own rows, published events only |
 | next\_step\_clicks | One row per next-step click | Anyone, write-only |
 | event\_questions | Questions sent ahead of an event | Students write; the host's org and the team read |
+| host\_suggestions | Hosts suggested by students: org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed) | Students add via suggest\_host() only; they read their own rows. The team reads all and changes status. |
 
-Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only).
+Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only), suggest\_host (student accounts only, 5 a day, marks repeat contact emails as duplicates).
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities.
+Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase): sends one invite email per suggested contact through Resend. It needs secrets RESEND\_API\_KEY and INVITE\_FROM (optional INVITE\_REPLY\_TO, SITE\_URL) set in Supabase → Edge Functions → Secrets. Until they're set, suggestions stay “queued” and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
+
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions.
 
 ### Event tags (roadmap Theme 2, Project 2)
 
@@ -94,7 +99,9 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * Feed filters: keyword search (also matches tag names); Topic, Decision, Community, Interest up front; under “More filters”: Grade, Format, Recording, Host type, Where it is hosted (on Commons vs external), State; click a calendar day.  
 * “For you” toggle: keeps only events with at least one match and ranks by how many reasons match. Each card shows the top two reasons (“Because you're in Connecticut and it's for first-gen and lower-income students”). Reasons, most specific first: event lists the student's state, event matches a community they chose, org followed, first-gen/FGLI event for a first-gen or aid-seeking student (or a first-gen speaker), grade vs the event's audience, topic picked.  
 * Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
-* RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.
+* RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.  
+* Suggest a host: on the Organizations page (\#/calendars), signed-in students can click “Suggest a host” and enter the organization, contact name and email, website and an optional note, and confirm it's OK to email them once. The contact gets one invite email with a link to the host sign-up (\#/host). The email never names the student, and each address is emailed at most once.  
+* Student accounts can't become hosts: the host pages show “This is a student account”, and the database refuses organization applications from student accounts.
 
 **Host**
 
@@ -105,7 +112,17 @@ Both sides of the core flow work end to end against the live database. All 8 org
 
 **Commons team**
 
-* Review page (\#/admin): approve or reject pending organizations, events, students and questions.
+* Review page (\#/admin): approve or reject pending organizations, events, students and questions. A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
+
+## Open decisions (team)
+
+| Decision | Why it matters | Options |
+| :---- | :---- | :---- |
+| Who sends host-invite emails | Suggested hosts get an email only once a sender is set up; until then the team sends each one by hand from the Review page. | (1) Buy a cheap domain (about \$10/yr), verify it in Resend, set RESEND\_API\_KEY \+ INVITE\_FROM in Supabase: no code change. (2) Team Gmail with an app password: small code change in invite-host to send via SMTP instead of Resend. (3) Send by hand with “Email it myself” for the demo. |
+| Team Gmail account | One shared inbox for invite replies and opt-outs, a contact address on the site, and the owner of any sending account (Resend, Stripe). | Create e.g. commons.team.\<something\>@gmail.com and share the login in the team's password manager (not in this repo). |
+| What we sell for the \$100 and to whom | Required by Dec 21; decides what the payment button says. | e.g. a labeled featured listing or a pilot reach report for a host; students never pay. |
+| Who gets the Commons team role | Without it nobody can open the Review page to approve events or send invites. | One or two teammates; run the SQL in “Test logins”. |
+| Keep or delete sample data for graders | Real events from the scraper should replace the samples; mixing both may confuse graders. | Keep the samples labeled “Sample” until real events are in, then delete (SQL in “Working on it safely”). |
 
 ## Priority List
 
@@ -114,11 +131,13 @@ P3: top priority
 * **FEAT-001** Scraping (Jake, in progress). Replace sample orgs and events with 40–60 real public ones (Theme 2 P1): college virtual info sessions, QuestBridge and access-nonprofit webinars, cultural-center panels. Each one should say “Hosted by X · Listed on Commons” and have a real next-step link. Insert them as published rows in orgs and events, and fill audience, decisions, identities, interests and regions using the keys in “Event tags” above.  
 * **FEAT-022** Past events (implemented). Retain ended online events on organization pages under “Past events” and show each event’s recording status.
 * **FEAT-010** Give one or more teammates the Commons team role (SQL above) so host-submitted events can be approved live in the demo.  
-* **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys.  
+* **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys: personalize the feed as the test student (state, community choices), try the new filters, suggest a host from the Organizations page, create an event with tags as the test host, and approve it from the Review page.  
 * **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
 
 P2: medium priority
 
+* **FEAT-016** Set up a team Gmail account (see Open decisions). Use it as the invite reply-to (INVITE\_REPLY\_TO), the owner of the email sender and Stripe accounts, and a contact address on the site.  
+* **FEAT-015** Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND\_API\_KEY and INVITE\_FROM (and INVITE\_REPLY\_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.  
 * **FEAT-012** \$100 payment (due Dec 21): add a Stripe Payment Link button (or take payment outside the app) on the host Plan page for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
 * **FEAT-005** \[Post-MVP\] Personalization gaps: ranking doesn't use past RSVPs (the roadmap says it should); it's still a count of matching reasons, with no weights.
 
@@ -128,7 +147,10 @@ P1: low priority (After Dec 11)
 * **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.  
 * **FEAT-008** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
 * **FEAT-009** Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).  
-* **FEAT-013** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).
+* **FEAT-013** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).  
+* **FEAT-017** Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
+* **FEAT-018** Turn on Supabase's leaked-password protection (Authentication → Settings); flagged by the Supabase security advisor.  
+* **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now.
 
 Bugs are tracked separately in Commons\_bug\_list.md.
 
@@ -139,6 +161,8 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 * **FEAT-002** Event tags in the roadmap's 6 categories: tag fields on the host form, feed filters for every category, tags on event pages, all sample events tagged, plus 4 new sample events so every filter value has a match (PR \#7).  
 * **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
 * **FEAT-014** Students choose their own community tags in onboarding (LGBTQ+, Cultural & affinity), private to the student; matching events are recommended. Reasons the student chose (state, community) now show first, and ranking counts all reasons, not just the two on the card (PR \#8).  
+* **FEAT-020** Students suggest hosts from the Organizations page; one invite email per contact through the invite-host function (sending needs FEAT-015); Review page list with manual fallbacks (PR \#12).  
+* **FEAT-021** Student accounts barred from becoming hosts, in the app and in the database (PR \#10).  
 * Shared student test account restored to a student after it was accidentally turned into a host (DB fix, no PR).  
 * App moved out of mvp/ to the repo root (PR \#5).
 
@@ -146,6 +170,8 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 9 | \#12 | Students can suggest hosts (Organizations page pop-up); invite-host email function; Review page list; migration host\_suggestions |
+| Dec 9 | \#10 | Student accounts are barred from hosting (host pages + apply\_org check); migration students\_cannot\_host |
 | Dec 9 | \#8 | Student community choices in onboarding; recommendation reasons reordered and ranking counts all reasons |
 | Dec 9 | \#7 | Event tags (decision, community, interest, host type) with host-form pickers, feed filters, sample data |
 | Dec 9 | — | FEAT-015: Organization pages use “Past events” and label recordings as available, pending, or unavailable. |
