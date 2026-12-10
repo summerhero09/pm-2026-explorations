@@ -2,7 +2,7 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 9, 2026, 11 pm (after PR \#12).
+Last updated: Dec 10, 2026 (after PR \#15).
 
 **Status in one line:** the core student and host flows, event tags, location matching, student community choices and host suggestions all work end to end on the live database with sample data. Before the Dec 11 demo we still need real events (Jake's scraper), and a quick click-through of the live site. See **Open decisions** and the **Priority List** below.
 
@@ -27,11 +27,11 @@ Sign in from the person icon at the top right of the live site. These are demo a
 | :---- | :---- | :---- | :---- |
 | Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions. Profile state is Connecticut. |
 | Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach |
-| Commons team (Review page) | rose.z@yale.edu, jake.boston@yale.edu (your own passwords) | — | Approves organizations, events, students and questions at \#/admin |
+| Commons team (Review page) | team@commons-team.org | 123456789 | Approves organizations, events, students and questions at \#/admin |
 
 **Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
 
-Rose and Jake have the Commons team role (given Dec 10). To give it to another account, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
+The shared team@commons-team.org login (for graders and the team), Rose (rose.z@yale.edu) and Jake (jake.boston@yale.edu) have the Commons team role, given Dec 10. It can approve organizations, events, students and questions and send host invites, so change its password after grading. To give it to another account, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
 
 ```sql
 update public.profiles set is_admin = true
@@ -159,7 +159,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 * **FEAT-002** Event tags in the roadmap's 6 categories: tag fields on the host form, feed filters for every category, tags on event pages, all sample events tagged, plus 4 new sample events so every filter value has a match (PR \#7).  
 * **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
 * **FEAT-014** Students choose their own community tags in onboarding (LGBTQ+, Cultural & affinity), private to the student; matching events are recommended. Reasons the student chose (state, community) now show first, and ranking counts all reasons, not just the two on the card (PR \#8).  
-* **FEAT-010** Commons team role given to rose.z@yale.edu and jake.boston@yale.edu (Dec 10, DB only).  
+* **FEAT-010** Commons team role given to the shared team@commons-team.org login, rose.z@yale.edu and jake.boston@yale.edu (Dec 10, DB only).  
 * **FEAT-020** Students suggest hosts from the Organizations page; one invite email per contact through the invite-host function (sending needs FEAT-015); Review page list with manual fallbacks (PR \#12).  
 * **FEAT-021** Student accounts barred from becoming hosts, in the app and in the database (PR \#10).  
 * Shared student test account restored to a student after it was accidentally turned into a host (DB fix, no PR).  
