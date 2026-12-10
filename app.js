@@ -118,7 +118,7 @@ window.startCommons = function () {
     orgType: "all", orgSearch: "", search: "", verifyMethod: "email", verifyStage: "start", pending: [], topic: "all", forYou: false, fmt: "all", src: "all", loc: "all", decisions: "all", identities: "all", interests: "all", stage: "all", etype: "all", host: "all", moreFilters: false, pickDay: null,
     calMonth: [2027, 2],
     
-    ob: { step: 1, grade: STUDENT.grade || "Junior", state: STUDENT.state || "", fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics), follow: new Set(STUDENT.following) },
+    ob: { step: 1, grade: STUDENT.grade || "Junior", state: STUDENT.state || "", fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics), follow: new Set(STUDENT.following), communities: new Set(STUDENT.communities || []) },
     hostStep: 1, hostError: "", orgConsent: false, orgApp: { name: "", domain: (API.user && API.user.email || "").split("@")[1] || "", website: "", type: "nonprofit", kind: "" },
     auth: { mode: "signup", role: "student", method: "email", error: "", busy: false, sent: false, f: {} },
     stats: {}, hostQs: {}, adminQ: null, myQs: [], questionDrafts: new Map(),
@@ -126,19 +126,22 @@ window.startCommons = function () {
   };
 
   // ---------- recommendation ----------
-  function whyFor(e) {
-    const r = [];
-    if (S.following.has(e.cal)) r.push(`you follow ${calById(e.cal).name}`);
+  // All reasons an event fits this student, most specific first. Cards show the first two; ranking counts all of them.
+  function reasonsFor(e) {
+    const r = [], ids = e.identities || [], mine = STUDENT.communities || [];
     if (STUDENT.state && (e.regions || []).includes(STUDENT.state)) r.push(`you're in ${STUDENT.state}`);
-    const ids = e.identities || [];
+    if (ids.includes("lgbtq") && mine.includes("lgbtq")) r.push("you asked for LGBTQ+ events");
+    else if (ids.includes("affinity") && mine.includes("affinity")) r.push("you asked for cultural and affinity events");
+    if (S.following.has(e.cal)) r.push(`you follow ${calById(e.cal).name}`);
     if (ids.includes("firstgen") && STUDENT.tags.includes("fgli")) r.push("it's for first-gen students like you");
     else if (ids.includes("fgli") && (STUDENT.tags.includes("fgli") || STUDENT.tags.includes("income"))) r.push("it's for first-gen and lower-income students");
-    if ((e.speakers || []).some((m) => (m.tags || []).includes("first-gen")) && STUDENT.tags.includes("fgli")) r.push("a speaker is first-gen like you");
+    else if ((e.speakers || []).some((m) => (m.tags || []).includes("first-gen")) && STUDENT.tags.includes("fgli")) r.push("a speaker is first-gen like you");
     (e.tags || []).forEach((t) => { if (STUDENT.tags.includes(t) && TAG_WHY[t]) r.push(TAG_WHY[t]); });
     if (STUDENT.topics.includes(e.topic)) r.push(`you picked ${TOPICS[e.topic].short.toLowerCase()}`);
-    return r.slice(0, 2);
+    return r;
   }
-  const score = (x) => whyFor(x).length;
+  const whyFor = (e) => reasonsFor(e).slice(0, 2);
+  const score = (x) => reasonsFor(x).length;
 
   // ---------- chrome ----------
   const NAV = {
@@ -211,7 +214,7 @@ window.startCommons = function () {
       ).join("");
       body=`<h1>Start where you are.</h1><p class="muted">A few choices to find the people and events that fit you.</p><div class="stack"><label class="field">Your application stage</label>${choice('grade','Junior','Junior · building my list','Explore colleges, costs, and stories from current students.')}${choice('grade','Senior','Senior · getting ready to apply','Find application help, financial aid guidance, and visits.')}${choice('grade','Other','Still exploring','Browse without choosing a stage.')}<label class="field">Location <span class="small muted">Optional</span><select class="input" data-bind="ob.state">${locationOptions}</select></label></div>`;
     }
-    if(o.step===2) body=`<h1>What would help you most?</h1><p class="muted">Pick any topics. You can change these later.</p><div class="onboarding-topics">${Object.entries(TOPICS).map(([key,t])=>`<button class="opt ${o.topics.has(key)?'on':''}" data-act="obtopic" data-v="${key}" aria-pressed="${o.topics.has(key)}"><span>${t.label}</span>${o.topics.has(key)?ic('check'):ic('plus')}</button>`).join('')}</div><section class="card stack"><h3>A little more context · optional</h3><p class="small muted">Used for recommendations, not shared with hosts individually. Leave these unanswered if you prefer.</p>${background('fg','First in your family to go to college?')}${background('fw','Interested in support for students with financial need?')}</section>`;
+    if(o.step===2) body=`<h1>What would help you most?</h1><p class="muted">Pick any topics. You can change these later.</p><div class="onboarding-topics">${Object.entries(TOPICS).map(([key,t])=>`<button class="opt ${o.topics.has(key)?'on':''}" data-act="obtopic" data-v="${key}" aria-pressed="${o.topics.has(key)}"><span>${t.label}</span>${o.topics.has(key)?ic('check'):ic('plus')}</button>`).join('')}</div><section class="card stack"><h3>A little more context · optional</h3><p class="small muted">Used for recommendations, not shared with hosts individually. Leave these unanswered if you prefer.</p>${background('fg','First in your family to go to college?')}${background('fw','Interested in support for students with financial need?')}<fieldset class="background-choice"><legend>Communities you'd like events for</legend><div class="chips">${Object.entries(STUDENT_COMMUNITIES).map(([k,l])=>`<button class="chip ${o.communities.has(k)?'on':''}" aria-pressed="${o.communities.has(k)}" data-act="obcomm" data-v="${k}">${esc(l)}</button>`).join('')}</div><p class="small muted">Pick any or none. Only used to rank your feed, never shown to hosts.</p></fieldset></section>`;
     if(o.step===3) body=`<h1>Find your people.</h1><p class="muted">Follow colleges and organizations to see their events. Choose any—or none.</p><div class="stack-s">${CALENDARS.filter(c=>c.id!=='commons'&&c.status==='verified').map(c=>`<div class="card flat row between"><div class="org">${logo(c)}<div><b>${esc(c.name)}</b><p class="small muted">${esc(c.kind)}</p></div></div><button class="btn sm" aria-label="${o.follow.has(c.id)?'Unfollow':'Follow'} ${esc(c.name)}" aria-pressed="${o.follow.has(c.id)}" data-act="obfollow" data-v="${c.id}">${o.follow.has(c.id)?ic('check')+' Following':'Follow'}</button></div>`).join('')}</div><div class="card mist-card"><h3>Your feed, your way</h3><p class="small">${o.grade==='Other'?'Exploring college':esc(o.grade)+' year'} · ${o.topics.size} topics · ${o.follow.size} organizations</p><p class="small muted">You can browse now. Verification is only needed to RSVP or ask a question.</p></div>`;
     return `<div class="ob onboarding-flow"><div class="row between"><p class="eyebrow">MAKE COMMONS YOURS · ${o.step} OF 3</p><a class="text-link small" href="#/discover">Skip for now</a></div><div class="steps" aria-label="Step ${o.step} of 3">${[1,2,3].map(i=>`<i class="${i<=o.step?'on':''}"></i>`).join('')}</div>${body}<div class="row between"><div>${o.step>1?`<button class="btn ghost" data-act="ob" data-v="${o.step-1}">${ic('chevL')} Back</button>`:''}</div>${o.step<3?next(o.step+1):'<button class="btn primary" data-act="obdone">Show my feed '+ic('chevR')+'</button>'}</div></div>`;
   }
@@ -229,7 +232,7 @@ window.startCommons = function () {
     if (S.fmt === "live") list = list.filter((e) => !e.recorded);
     if (S.src !== "all") list = list.filter((e) => (S.src === "external" ? e.source === "external" : e.source !== "external"));
     if (S.loc === "mine" && STUDENT.state) list = list.filter((e) => (e.regions || []).includes(STUDENT.state));
-    if (S.forYou && (STUDENT.tags.length || STUDENT.topics.length || S.following.size)) list = list.filter((e) => score(e) > 0);
+    if (S.forYou && (STUDENT.tags.length || STUDENT.topics.length || (STUDENT.communities || []).length || S.following.size)) list = list.filter((e) => score(e) > 0);
     if (S.pickDay) list = list.filter((e) => sameDay(evDate(e), S.pickDay));
     return list.sort((a, b) => (S.forYou ? score(b)-score(a) : 0) || evDate(a) - evDate(b));
   }
@@ -719,11 +722,12 @@ ${esc(draft.text)}</textarea>
       case "ob": S.ob.step = +v; rerender(); break;
       case "obset": S.ob[el.dataset.k] = v; rerender(); break;
       case "obtog": stop(); S.ob[el.dataset.k] = !S.ob[el.dataset.k]; rerender(); break;
+      case "obcomm": if (STUDENT_COMMUNITIES[v]) { S.ob.communities.has(v) ? S.ob.communities.delete(v) : S.ob.communities.add(v); rerender(); } break;
       case "obtopic": S.ob.topics.has(v) ? S.ob.topics.delete(v) : S.ob.topics.add(v); rerender(); break;
       case "obfollow": S.ob.follow.has(v) ? S.ob.follow.delete(v) : S.ob.follow.add(v); rerender(); break;
-      case "obdone": S.following = new Set(S.ob.follow); STUDENT.following=[...S.following]; STUDENT.topics = [...S.ob.topics]; STUDENT.grade = S.ob.grade; STUDENT.state=S.ob.state; STUDENT.fg=S.ob.fg; STUDENT.fw=S.ob.fw;
+      case "obdone": S.following = new Set(S.ob.follow); STUDENT.following=[...S.following]; STUDENT.topics = [...S.ob.topics]; STUDENT.grade = S.ob.grade; STUDENT.state=S.ob.state; STUDENT.fg=S.ob.fg; STUDENT.fw=S.ob.fw; STUDENT.communities=[...S.ob.communities];
         STUDENT.tags = studentTags(STUDENT);
-        if (API.user) API.saveProfile({ stage: S.ob.grade, state: S.ob.state || null, topics: [...S.ob.topics], first_gen: S.ob.fg || null, need: S.ob.fw || null, following: [...S.ob.follow] }).catch(err=>toast("Couldn't save preferences: "+err.message));
+        if (API.user) API.saveProfile({ stage: S.ob.grade, state: S.ob.state || null, topics: [...S.ob.topics], first_gen: S.ob.fg || null, need: S.ob.fw || null, communities: [...S.ob.communities], following: [...S.ob.follow] }).catch(err=>toast("Couldn't save preferences: "+err.message));
         S.personalized=true; S.forYou=true; S.search=''; S.topic='all'; S.fmt='all'; S.src='all'; S.loc='all'; S.decisions=S.identities=S.interests=S.stage=S.etype=S.host='all'; S.pickDay=null; S.ob.step=1; go("#/discover"); break;
       // host
       case "dset": S.draft[el.dataset.k] = v; rerender(); break;

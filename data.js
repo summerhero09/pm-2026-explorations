@@ -21,6 +21,9 @@ window.EVENT_TAGS = {
     options: { stem: "STEM", engineering: "Engineering", humanities: "Humanities", arts: "Arts" } }
 };
 
+// Community tags a student can choose in onboarding (optional, private; first-gen and FGLI come from the background questions).
+window.STUDENT_COMMUNITIES = { lgbtq: "LGBTQ+", affinity: "Cultural & affinity" };
+
 window.STAGES = { junior: "Juniors", senior: "Seniors" };
 
 window.HOST_TYPES = { college: "College", nonprofit: "Nonprofit", company: "Company", studentorg: "Student org", commons: "Commons team" };
