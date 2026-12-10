@@ -9,6 +9,25 @@ window.TOPICS = {
 
 window.EVENT_TYPES = ["Panel", "AMA", "Workshop", "Info session", "Q&A"];
 
+/* Event tags: the roadmap's six categories. Stage = events.audience, format = events.event_type,
+   host type comes from the host organization; the other three are tag lists on each event.
+   Keys must match the check constraints on public.events. */
+window.EVENT_TAGS = {
+  decisions:  { label: "Decision",  any: "Any decision",  hint: "What decision does this help students make?",
+    options: { list: "Building a list", aid: "Cost & aid", edrd: "ED vs. RD", essays: "Essays" } },
+  identities: { label: "Community", any: "Any community", hint: "Leave empty if the event is for all students.",
+    options: { firstgen: "First-gen", fgli: "FGLI", lgbtq: "LGBTQ+", affinity: "Cultural & affinity" } },
+  interests:  { label: "Interest",  any: "Any interest",  hint: "Leave empty if the event is not about a field of study.",
+    options: { stem: "STEM", engineering: "Engineering", humanities: "Humanities", arts: "Arts" } }
+};
+
+window.STAGES = { junior: "Juniors", senior: "Seniors" };
+
+window.HOST_TYPES = { college: "College", nonprofit: "Nonprofit", company: "Company", studentorg: "Student org", commons: "Commons team" };
+// Maps an organization's org_type to its roadmap host type.
+window.hostTypeOf = (orgType) => ({ university: "college", nonprofit: "nonprofit", foundation: "nonprofit", community: "nonprofit",
+  network: "studentorg", company: "company", commons: "commons" })[orgType] || "nonprofit";
+
 window.US_STATES = [
   "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado",
   "Connecticut", "Delaware", "Florida", "Georgia", "Hawaii", "Idaho",

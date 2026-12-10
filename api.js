@@ -21,7 +21,7 @@
       id: e.id, title: e.title, type: e.event_type, topic: e.topic, cal: e.org_id, source: e.source,
       start: startArr(e.starts_at), startsAt: e.starts_at, mins: e.mins, recorded: e.recorded,
       speakers: Array.isArray(e.speakers) ? e.speakers : [], going: e.going, views: e.views,
-      sponsored: e.sponsored, sponsor: e.sponsor, cover: e.cover, tags: e.audience || [], regions: e.regions || [], about: e.about,
+      sponsored: e.sponsored, sponsor: e.sponsor, cover: e.cover, tags: e.audience || [], regions: e.regions || [], decisions: e.decisions || [], identities: e.identities || [], interests: e.interests || [], about: e.about,
       externalUrl: e.join_url, joinUrl: e.join_url,
       past: ended, summary: e.summary || null, noRecordingYet: ended && e.recorded && !(e.summary && e.summary.length) && !e.recording_url,
       recordingUrl: e.recording_url,
