@@ -4,7 +4,7 @@ window.studentTags = function (s) {
 };
 (function () {
   const app = document.getElementById("app");
-  app.innerHTML = '<div class="empty" style="margin-top:20vh">Loading Commons…</div>';
+  app.innerHTML = '<div class="empty is-loading" style="margin-top:20vh">Loading Commons…</div>';
   window.API.load().then(function (API) {
     const p = API.profile || {};
     window.STUDENT = {

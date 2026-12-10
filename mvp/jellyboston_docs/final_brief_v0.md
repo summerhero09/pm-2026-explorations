@@ -186,6 +186,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 10 | — | Visual redesign (visual-design branch): theme layer in `theme/` (tokens, unified components, motion, faces, landing), loaded after `styles.css`. Signed-out visitors at `#/` see a landing page with student and host entry points. Onboarding, RSVP and next-step get success moments via `celebrate()`. Avatars use logo faces. A presentation enhancer adds onboarding step transitions, a two-column organization board with a sticky Back/Continue bar, collapsed long chip lists, grouped event tags, scroll reveal, smooth toggles, a Discover banner and an RSVP splash. `app.js` changes are 5 one-line hooks; `styles.css` is untouched. See DESIGN.md §08–§10. |
 | Dec 10 | — | FIX-002: Filtered explicit stage mismatches before ranking “For you” or selecting “Worth a look”. “All events” keeps its existing filters. |
 | Dec 10 | — | FIX-001: Added read-only reviewer preview for Commons Demo College. Moderation remains available, and reviewer submissions are blocked in the app and migration. |
 | Dec 10 | — | FEAT-024: Added academic interests, expanded community choices, and a capped academic ranking bonus. Migration and catalog retagging are pending rollout. |

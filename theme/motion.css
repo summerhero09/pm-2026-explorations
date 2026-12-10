@@ -1,0 +1,84 @@
+/* Commons theme: motion (visual-design).
+   Rules: animate transform and opacity (and a little blur); ease-out to enter; UI motion under 300ms;
+   rare moments (onboarding, RSVP) may run ~1s; nothing animates on keyboard-repeated actions.
+   Celebrations render outside #app (see motion.js), so a re-render never replays them. */
+
+@keyframes cm-fade{from{opacity:0}to{opacity:1}}
+@keyframes cm-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes cm-page{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes cm-bloom{from{opacity:0;transform:scale(.6);filter:blur(40px)}to{opacity:1;transform:scale(1);filter:blur(0)}}
+@keyframes cm-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes cm-pop{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes cm-ring{from{opacity:.7;transform:scale(.6)}to{opacity:0;transform:scale(2.2)}}
+@keyframes cm-glow{0%{opacity:0;transform:scale(.9)}40%{opacity:1;transform:scale(1)}100%{opacity:.5;transform:scale(1)}}
+@keyframes cm-blurin{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
+@keyframes cm-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes cm-modal{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes cm-breathe{from{transform:scale(.94)}to{transform:scale(1.04)}}
+@keyframes cm-spin{to{transform:rotate(360deg)}}
+@keyframes cm-unspin{to{transform:rotate(-360deg)}}
+@keyframes cm-dash{to{stroke-dashoffset:-26}}
+
+/* ---------- press feedback ---------- */
+.btn,.chip,.icon-btn,.opt,.cover-choice,.tabs button{transition:transform var(--dur-press) var(--ease-out),background-color var(--dur-ui) ease,border-color var(--dur-ui) ease,color var(--dur-ui) ease}
+.btn:active:not(:disabled),.chip:active,.icon-btn:active,.opt:active,.cover-choice:active{transform:scale(.97)}
+
+/* ---------- route change: one-shot, only on hashchange (motion.js adds the class) ---------- */
+#app>main.cm-enter{animation:cm-page 240ms var(--ease-out) both}
+
+/* ---------- toast: interruptible transitions, a face, a soft Dawn edge; exit faster than enter ---------- */
+.toast{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;white-space:nowrap;background-color:var(--pine);background-image:radial-gradient(70% 160% at 0% 50%,rgba(209,196,6,.32),transparent 70%);transition:transform 180ms var(--ease-out),opacity 140ms ease}
+.toast::before{content:"";width:24px;height:24px;flex:none;background:var(--face-citron) center/contain no-repeat}
+.toast.show{transition-duration:320ms,240ms}
+
+/* ---------- modal: enter only (it is created fresh each time) ---------- */
+.modal-bg{animation:cm-fade 160ms ease both}
+.modal{animation:cm-modal var(--dur-ui) var(--ease-out) both}
+
+/* ---------- onboarding splash ---------- */
+.cm-splash{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:hidden;background:var(--cream);cursor:pointer;transition:opacity 320ms ease}
+.cm-splash.out{opacity:0;pointer-events:none}
+.cm-splash-bg{position:absolute;inset:-20%;background:var(--grad-dawn);animation:cm-bloom var(--dur-moment) var(--ease-out) both}
+.cm-splash-grain{position:absolute;inset:0;background:var(--grain);mix-blend-mode:multiply;opacity:var(--grain-opacity);pointer-events:none}
+.cm-splash svg.cm-lines{position:absolute;inset:0;width:100%;height:100%}
+.cm-lines [pathLength]{stroke-dasharray:1;animation:cm-draw 800ms var(--ease-in-out) both}
+.cm-lines .cm-dot{animation:cm-fade 300ms ease 900ms both}
+.cm-splash-center{position:absolute;left:0;right:0;top:calc(50% + 100px);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:0 24px}
+.cm-splash-face{width:104px;height:104px;position:absolute;left:50%;top:50%;margin:-104px 0 0 -52px;animation:cm-pop 600ms var(--ease-spring) 450ms both}
+.cm-splash-face svg{width:100%;height:100%}
+.cm-splash h2{font:600 32px/1.15 var(--font-sans);letter-spacing:-.02em;color:var(--pine);animation:cm-rise 400ms var(--ease-out) 620ms both}
+.cm-splash-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.cm-splash-tags span{font:400 var(--text-tag) var(--font-mono);letter-spacing:.04em;text-transform:uppercase;background:var(--white);color:var(--pine);border-radius:var(--radius-xs);padding:4px 8px;animation:cm-rise 300ms var(--ease-out) both}
+.cm-splash-skip{font:400 var(--text-tag) var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--pine-700);animation:cm-fade 300ms ease 1000ms both}
+
+/* ---------- RSVP: ring pulse + soft glow behind the registration box ---------- */
+.cm-rsvp-fx{position:absolute;z-index:-1;pointer-events:none;transition:opacity 400ms ease}
+.cm-rsvp-fx.out{opacity:0}
+.cm-rsvp-glow{position:absolute;inset:-40%;background:radial-gradient(45% 45% at 40% 45%,rgba(209,196,6,.38),transparent 70%),radial-gradient(45% 45% at 62% 60%,rgba(178,194,207,.7),transparent 70%);animation:cm-glow var(--dur-moment) var(--ease-out) both}
+.cm-rsvp-ring{position:absolute;left:50%;top:50%;border:1.25px solid rgba(52,72,71,.45);border-radius:50%;animation:cm-ring var(--dur-moment) var(--ease-out) both}
+.reg.cm-confirmed .reg-head,.reg.cm-confirmed .reg-body{animation:cm-blurin 320ms var(--ease-out) both}
+
+/* ---------- next step: icon blur-crossfades to a check, a thin Dawn line draws along the card ---------- */
+.next-step.cm-step-done{position:relative;overflow:hidden}
+.cm-swap{display:inline-flex;animation:cm-blurin 220ms var(--ease-out) both}
+.cm-step-line{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--citron),var(--mist));transform-origin:left;animation:cm-grow 600ms var(--ease-in-out) 120ms both}
+
+/* ---------- RSVP quick splash (shares the onboarding splash styles) ---------- */
+@keyframes cm-pulse{from{opacity:.8;transform:scale(.7)}to{opacity:0;transform:scale(2.4)}}
+.cm-splash-quick .cm-splash-bg{animation-duration:600ms}
+.cm-splash-quick .cm-splash-face{animation-delay:120ms}
+.cm-splash-quick h2{animation-delay:260ms}
+.cm-pulse{transform-box:fill-box;transform-origin:center;animation:cm-pulse 1100ms var(--ease-out) 200ms both}
+.cm-pulse-2{animation-delay:420ms}
+.cm-splash-sub{font-size:15px;color:var(--pine-700);max-width:420px;animation:cm-rise 300ms var(--ease-out) 340ms both}
+
+/* ---------- reduced motion: keep fades, drop movement ---------- */
+@media (prefers-reduced-motion:reduce){
+  .btn:active:not(:disabled),.chip:active,.icon-btn:active,.opt:active,.cover-choice:active{transform:none}
+  #app>main.cm-enter,.modal,.cm-splash-bg,.cm-splash-face,.cm-splash h2,.cm-splash-tags span,.cm-rsvp-glow,.reg.cm-confirmed .reg-head,.reg.cm-confirmed .reg-body,.cm-swap{animation-name:cm-fade !important}
+  .cm-lines [pathLength]{animation:none;stroke-dasharray:none}
+  .cm-rsvp-ring,.cm-step-line,.cm-pulse{animation:none;display:none}
+  .cm-splash-sub{animation-name:cm-fade}
+  .empty.is-loading::before{animation:none}
+  .toast,.toast.show{transform:translateX(-50%)}
+}

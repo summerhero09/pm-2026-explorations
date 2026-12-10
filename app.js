@@ -110,6 +110,7 @@ window.startCommons = function () {
     return `<span class="logo" style="width:${size}px;height:${size}px;background:${bg};color:${fg};font-size:${Math.round(size * .36)}px">${esc(initials(cal.name))}</span>`;
   }
   function avatar(m, size = 30) {
+    if (window.faceAvatar) return window.faceAvatar(m, size); // theme: face placeholders (theme/faces.js)
     const tones = ["#344847", "#506261", "#3F607C"]; const c = tones[hash(m.id || m.name) % tones.length];
     return `<span class="avatar" style="width:${size}px;height:${size}px;background:${c};font-size:${Math.round(size * .38)}px">${esc(initials(m.name))}</span>`;
   }
@@ -277,6 +278,7 @@ window.startCommons = function () {
 
   function render() {
     const path = (location.hash || "#/").slice(1).split("?")[0] || "/";
+    if (path === "/" && !API.user && window.CommonsLanding) { $("#app").innerHTML = window.CommonsLanding(); window.scrollTo(0, 0); return; } // theme: signed-out landing (theme/landing.js)
     const forced = ROLE_OF(path); if (forced) S.role = forced;
     else if (isReviewer() || (S.role !== "student" && !/^\/(event|calendar)\//.test(path) && path !== "/")) S.role = "student";
     let html = `<div class="empty">Page not found. <a class="link" href="${HOME[S.role]}">Go home</a></div>`;
@@ -1005,7 +1007,7 @@ ${esc(draft.text)}</textarea>
       case "verify": verifyModal(); break;
 
       case "reg": stop(); if (!API.user) { verifyModal(v); break; } if (API.profile && API.profile.role === "host") { toast("RSVPs are for student accounts"); break; } heardModal(v); break;
-      case "heard": { const id=el.dataset.e, heard=v==="yes"?true:v==="no"?false:null; closeModal(); API.rsvp(id, heard).then(()=>{ if(!S.registered.has(id)){ S.registered.add(id); const e=evById(id); if(e) e.going++; } toast("You're going · add it to your calendar"); rerender(); }).catch(err=>toast("Couldn't RSVP: "+err.message)); break; }
+      case "heard": { const id=el.dataset.e, heard=v==="yes"?true:v==="no"?false:null; closeModal(); API.rsvp(id, heard).then(()=>{ if(!S.registered.has(id)){ S.registered.add(id); const e=evById(id); if(e) e.going++; } toast("You're going · add it to your calendar"); rerender(); window.celebrate?.("rsvp"); }).catch(err=>toast("Couldn't RSVP: "+err.message)); break; }
       case "unreg": API.cancelRsvp(v).then(()=>{ S.registered.delete(v); const e=evById(v); if(e) e.going=Math.max(0,e.going-1); toast("RSVP cancelled"); rerender(); }).catch(err=>toast(err.message)); break;
       case "extreg": API.logClick(v); window.open(evById(v).externalUrl, "_blank", "noopener,noreferrer"); break;
       case "ics": downloadIcs([evById(v)]); break;
@@ -1013,7 +1015,7 @@ ${esc(draft.text)}</textarea>
       case "invite": { const url = location.origin + location.pathname + "#/event/" + v; try { navigator.clipboard.writeText(url); } catch (e) { } toast("Event link copied"); break; }
       case "follow": stop(); S.following.has(v) ? S.following.delete(v) : S.following.add(v); STUDENT.following=[...S.following]; if (API.user) API.saveProfile({ following: [...S.following] }).catch(()=>{}); toast(S.following.has(v) ? `Following ${calById(v).name}` : "Unfollowed"); rerender(); break;
       case "report": toast("Reported to Commons moderators"); break;
-      case "nextstep": API.logClick(v); break;
+      case "nextstep": API.logClick(v); window.celebrate?.("next", el); break;
       // onboarding
       case "ob": S.ob.step = +v; rerender(); break;
       case "obset": S.ob[el.dataset.k] = v; rerender(); break;
@@ -1045,6 +1047,7 @@ ${esc(draft.text)}</textarea>
       case "obdone": S.following = new Set(S.ob.follow); STUDENT.following=[...S.following]; STUDENT.topics = [...S.ob.topics]; STUDENT.grade = S.ob.grade; STUDENT.state=S.ob.state; STUDENT.fg=S.ob.fg; STUDENT.fw=S.ob.fw; STUDENT.communities=[...S.ob.communities];
         STUDENT.academicInterests = [...S.ob.academicInterests];
         STUDENT.tags = studentTags(STUDENT);
+        window.celebrate?.("onboard"); // theme: "Get ready to begin" splash (theme/motion.js)
         if (API.user) API.saveProfile({ stage: S.ob.grade, state: S.ob.state || null, topics: [...S.ob.topics], first_gen: S.ob.fg || null, need: S.ob.fw || null, communities: [...S.ob.communities], academic_interests: STUDENT.academicInterests, following: [...S.ob.follow] }).catch(err=>toast("Couldn't save preferences: "+err.message));
         S.ob.orgSearch = "";
         S.ob.orgType = "all";

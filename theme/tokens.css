@@ -1,0 +1,51 @@
+/* Commons theme tokens (visual-design).
+   Loaded after styles.css. This file is the single source for color, type, radius,
+   elevation, motion and atmosphere tokens. Legacy names (--ink, --line, --muted, ...)
+   stay as aliases so existing and incoming feature CSS keeps working unchanged.
+   New CSS should use the brand names only. See DESIGN.md §08–§10. */
+:root{
+  /* core (live values; styles.css:625 quietly moved cream and mist, these make it official) */
+  --pine:#344847; --cream:#F5F4EE; --mist:#B2C2CF; --citron:#D1C406; --white:#FFFFFF;
+  --pine-900:#344847; --pine-700:#506261; --pine-600:#647171; --pine-400:#A4ADAC;
+  --pine-200:#D2D7D7; --pine-100:#E7E9E9; --pine-50:#F5F6F6;
+  --mist-500:#B2C2CF; --mist-200:#E7ECEF; --mist-100:#F3F5F6;
+  --cream-500:#F5F4EE; --cream-100:#FDFCF9; --cream-300:#F5F4D8;
+  --citron-500:#D1C406; --citron-700:#756E03; --citron-100:#EEEDC3;
+
+  /* legacy aliases (do not use in new CSS) */
+  --ink:var(--pine); --ink-2:var(--pine-700); --muted:var(--pine-600);
+  --line:var(--pine-100); --line-2:var(--pine-200); --sunk:var(--cream-100);
+  --topbar-bg:rgba(245,244,238,.94);
+
+  /* type scale (Instrument Sans + Space Mono only; weights 400/500/600) */
+  --text-display:48px/1.1; --text-h1:32px/1.16; --text-h2:22px/1.27; --text-h3:17px/1.3;
+  --text-body:15px/1.55; --text-small:13px/1.45; --text-sub:14px/1.45; --text-tag:11px/1.4;
+  --text-floor:11px;
+
+  /* widths */
+  --w-page:1200px; --w-read:720px; --w-narrow:560px;
+
+  /* icons and line art */
+  --icon-sm:16px; --icon-md:20px; --icon-lg:24px;
+  --stroke-icon:1.5; --stroke-art:1.25;
+
+  /* elevation (pine-tinted only) */
+  --shadow-knob:0 1px 2px rgba(52,72,71,.24);
+
+  /* motion */
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-in-out:cubic-bezier(.77,0,.175,1);
+  --ease-drawer:cubic-bezier(.32,.72,0,1);
+  --ease-spring:cubic-bezier(.34,1.45,.64,1);
+  --dur-press:140ms; --dur-ui:200ms; --dur-enter:320ms; --dur-moment:900ms;
+
+  /* atmosphere: backgrounds and success moments only, never cards, forms or lists */
+  --grad-dawn:radial-gradient(45% 45% at 32% 30%,rgba(209,196,6,.42),transparent 70%),radial-gradient(50% 50% at 78% 72%,rgba(178,194,207,.75),transparent 70%),radial-gradient(70% 60% at 50% 100%,rgba(245,244,216,1),transparent 70%),#F5F4EE;
+  --grad-orbit:radial-gradient(40% 45% at 50% 52%,rgba(245,244,216,1),transparent 75%),radial-gradient(55% 60% at 15% 90%,rgba(52,72,71,.22),transparent 70%),radial-gradient(50% 55% at 88% 15%,rgba(178,194,207,.95),transparent 70%),radial-gradient(20% 20% at 70% 70%,rgba(209,196,6,.26),transparent 70%),#E7ECEF;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-opacity:.32;
+
+  /* faces (simple logo faces as images, for CSS-only placements) */
+  --face-citron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-44 -44 88 88'%3E%3Ccircle r='40' fill='%23D1C406'/%3E%3Cpath d='M-30 -10q6-9 12 0M-10 -14q6-9 12 0M-14 8q12 12 26 -2' stroke='%232E3F3E' stroke-width='4.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+  --face-mist:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-44 -44 88 88'%3E%3Ccircle r='40' fill='%23B2C2CF'/%3E%3Cpath d='M-14 -12h.01M16 -6h.01' stroke='%232E3F3E' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M-4 14q9 5 18 -4' stroke='%232E3F3E' stroke-width='4.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+}
