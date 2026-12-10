@@ -23,7 +23,7 @@
       speakers: Array.isArray(e.speakers) ? e.speakers : [], going: e.going, views: e.views,
       sponsored: e.sponsored, sponsor: e.sponsor, cover: e.cover, tags: e.audience || [], regions: e.regions || [], decisions: e.decisions || [], identities: e.identities || [], interests: e.interests || [], about: e.about,
       externalUrl: e.join_url, joinUrl: e.join_url,
-      past: ended, summary: e.summary || null, noRecordingYet: ended && e.recorded && !(e.summary && e.summary.length) && !e.recording_url,
+      past: ended, summary: e.summary || null, noRecordingYet: ended && e.recorded && !e.recording_url,
       recordingUrl: e.recording_url,
       pending: e.status === "pending", rejected: e.status === "rejected", status: e.status, demo: e.demo,
       nextStep: e.next_step_url ? { title: e.next_step_title, about: e.next_step_about, url: e.next_step_url,

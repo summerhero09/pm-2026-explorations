@@ -396,17 +396,22 @@ ${esc(draft.text)}</textarea>
     if (e.status !== "published" && e.cal !== ORG.cal) return `<div class="empty">This event isn't published. <a href="#/discover">Browse events</a></div>`;
     const d = evDate(e); const cal = calById(e.cal); const mentors = e.speakers || [];
     const going = S.registered.has(e.id); const isHost = S.role !== "student";
-    const hasRec = e.past && (!!e.recordingUrl || !!(e.summary && e.summary.length));
+    const hasSummary = e.past && Boolean(e.summary?.length);
     let reg;
-    if (e.past) reg = hasRec ? `<div class="reg"><div class="reg-head">Recording available</div><div class="reg-body"><p class="small ink2">This event happened on ${fmtDay(d)}. ${e.recordingUrl ? "Watch the recording or read the host's summary below." : "Read the host's summary below."}</p>${e.recordingUrl ? `<a class="btn primary block" style="margin-top:12px" href="${esc(e.recordingUrl)}" target="_blank" rel="noopener noreferrer">${ic("play")}Watch recording ${ic("ext")}</a>` : ""}</div></div>` : `<div class="reg"><div class="reg-head">Past event</div><div class="reg-body"><p class="small muted">The host hasn't posted a recording yet. Follow ${esc(cal.name)} to get notified.</p></div></div>`;
-    else if (going) reg = `<div class="reg"><div class="reg-head" style="background:var(--green-bg);color:var(--green)">${ic("check")} You're registered</div><div class="reg-body stack-s">
+    if (e.past) {
+      const heading = e.recordingUrl ? "Recording available" : hasSummary ? "Summary available" : "Past event";
+      const recording = e.recordingUrl
+        ? `<a class="btn primary block" href="${esc(e.recordingUrl)}" target="_blank" rel="noopener noreferrer">${ic("play")}Watch recording ${ic("ext")}</a>`
+        : `<p class="small muted">${e.noRecordingYet ? "Recording pending." : "Recording unavailable."}</p>`;
+      reg = `<div class="reg"><div class="reg-head">${heading}</div><div class="reg-body stack-s"><p class="small ink2">This event happened on ${fmtDay(d)}.</p>${recording}</div></div>`;
+    } else if (going) reg = `<div class="reg"><div class="reg-head" style="background:var(--green-bg);color:var(--green)">${ic("check")} You're registered</div><div class="reg-body stack-s">
         <p class="small ink2">${e.joinUrl ? "Join from this page when it starts." : "The host adds the join link here before the event."}${e.recorded ? " Can't make it? The summary will be here afterward." : ""}</p>
         ${e.joinUrl ? `<a class="btn primary block" href="${esc(e.joinUrl)}" target="_blank" rel="noopener noreferrer">${ic("video")}Join link ${ic("ext")}</a>` : ""}
         <div class="row"><button class="btn sm" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button><button class="btn sm" data-act="invite" data-v="${e.id}">${ic("link")}Copy event link</button><button class="btn sm ghost" data-act="unreg" data-v="${e.id}">Cancel RSVP</button></div></div></div>`;
     else if (e.source === "external") reg = `<div class="reg"><div class="reg-head">Registration on the host's site</div><div class="reg-body"><p class="small ink2">${esc(cal.name)} runs this event on their own site. We verified the host; registration happens there.</p><button class="btn primary block" style="margin-top:12px" data-act="extreg" data-v="${e.id}">Register on ${esc((e.externalUrl || "").replace(/^https?:\/\//, "").split("/")[0])} ${ic("ext")}</button><button class="btn block" style="margin-top:8px" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button></div></div>`;
     else reg = `<div class="reg"><div class="reg-head">Registration</div><div class="reg-body"><p class="small ink2">Free. Join online from any device.${e.recorded ? " Recorded for anyone who can't attend live." : ""}</p><button class="btn primary block" style="margin-top:12px" data-act="reg" data-v="${e.id}">RSVP</button><p class="xs muted" style="margin-top:8px">${e.going} students going${API.user ? "" : " · free account needed to RSVP"}</p></div></div>`;
 
-    const rec = e.past && hasRec && e.summary && e.summary.length ? `<div id="rec" class="card"><h3>Summary</h3><p class="xs muted" style="margin:2px 0 10px">Written by the host${e.views ? ` · ${e.views.toLocaleString()} views` : ""}</p><ul class="prose" style="margin:0;padding-left:18px">${e.summary.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul></div>` : "";
+    const rec = hasSummary ? `<div id="rec" class="card"><h3>Summary</h3><p class="xs muted" style="margin:2px 0 10px">Written by the host${e.views ? ` · ${e.views.toLocaleString()} views` : ""}</p><ul class="prose" style="margin:0;padding-left:18px">${e.summary.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul></div>` : "";
 
     const verifyBox = `<details class="trust"><summary>${ic("shield")}<span>Verified organization · trust details</span></summary><ul><li>${esc(cal.verify)}</li>${mentors.length ? `<li>Mentors verified individually and completed minor-safety training</li>` : ""}<li>${e.sponsored ? `Sponsored by ${esc(e.sponsor)} — sponsor segment is last and labeled` : "No sponsor · nothing to sell"}</li><li>Group event · no private messaging with attendees</li></ul></details>`;
 
@@ -422,7 +427,7 @@ ${esc(draft.text)}</textarea>
         <h1>${esc(e.title)}</h1>
         <div class="stack-s" style="gap:12px">
           <div class="fact"><span class="ic date"><small>${MON[d.getMonth()]}</small><b>${d.getDate()}</b></span><div><b>${fmtLongDay(d)}</b><div class="small muted">${fmtTime(d)} – ${fmtTime(endTime(e))} ${TZ}</div></div></div>
-          <div class="fact"><span class="ic">${ic("video")}</span><div><b>${e.source === "external" ? "Online · on host's site" : "Online on Commons"}</b><div class="small muted">${e.recorded ? "Live + recorded" : "Live only — not recorded"}</div></div></div>
+          <div class="fact"><span class="ic">${ic("video")}</span><div><b>${e.source === "external" ? "Online · on host's site" : "Online on Commons"}</b><div class="small muted">${e.recorded || e.recordingUrl ? "Live + recorded" : "Live only — not recorded"}</div></div></div>
         </div>
         ${reg}${rec}
         ${verifyBox}
@@ -451,7 +456,7 @@ ${esc(draft.text)}</textarea>
       <div class="partner-identity"><div class="partner-avatar">${logo(c,72)}</div><div>${own ? `<a class="btn" href="#/host/create">${ic("plus")}Create event</a>` : S.role === "student" ? `<button class="btn ${S.following.has(id)?'':'primary'}" data-act="follow" data-v="${id}">${ic(S.following.has(id)?'check':'plus')}${S.following.has(id)?'Following':'Follow organization'}</button>` : ''}</div></div>
       <div class="grid2"><div class="stack" style="gap:20px"><div><h1>${esc(c.name)}</h1><p class="ink2" style="margin-top:6px">${esc(c.blurb)}</p><div class="row" style="margin-top:10px">${verifiedMark(c.verify)}<span class="small muted">· ${c.followers.toLocaleString()} followers</span></div></div>
         <div><p class="section-title">Upcoming</p>${up.length ? up.map((e) => evCard(e, { showDate: true, why: false })).join("") : `<div class="empty">No upcoming events.</div>`}</div>
-        ${past.length ? `<div><p class="section-title">Recordings</p><div class="cols2">${past.map(recCard).join("")}</div></div>` : ""}
+        ${past.length ? `<div><p class="section-title">Past events</p><div class="cols2">${past.map(pastEventCard).join("")}</div></div>` : ""}
       </div><div class="stack sticky">
         <div class="card flat"><p class="section-title">About this organization</p><p class="small ink2">${esc(c.kind)}</p><p class="small muted" style="margin-top:6px">${esc(c.verify)}</p></div></div></div>`;
   }
@@ -488,10 +493,12 @@ ${esc(draft.text)}</textarea>
       <button class="btn ghost" data-act="authrole" data-v="${host ? "student" : "host"}">${host ? "I'm a student" : "I host events for students"}</button>
       ${!host ? `<p class="small muted">${ic("lock")} We only use your email to sign you in and confirm you're a student. Background questions are optional and never shared with hosts individually.</p>` : ""}</section></div>`;
   }
-  // ---------- RECORDING CARD ----------
-  function recCard(e) {
-    const cal = calById(e.cal); const pending = e.noRecordingYet;
-    return `<a class="card stack-s" href="#/event/${e.id}" style="padding:12px">${evCover(e).replace('class="cover"', 'class="cover" style="aspect-ratio:16/9"')}<div class="row" style="gap:6px">${topicPill(e.topic)}${pending ? `<span class="pill t-yellow">Recording pending</span>` : `<span class="pill outline">${ic("video")}${e.mins} min</span>`}</div><b>${esc(e.title)}</b><span class="xs muted">${esc(cal.name)} · ${fmtDay(evDate(e))}${e.views ? ` · ${e.views.toLocaleString()} views` : ""}</span></a>`;
+  function pastEventCard(e) {
+    const cal = calById(e.cal);
+    const recording = e.recordingUrl ? badge("Recording available", "play", "success")
+      : e.noRecordingYet ? badge("Recording pending", "clock", "warning")
+        : badge("Recording unavailable", "video", "neutral");
+    return `<a class="card stack-s" href="#/event/${e.id}" style="padding:12px">${evCover(e).replace('class="cover"', 'class="cover" style="aspect-ratio:16/9"')}<div class="row" style="gap:6px">${topicPill(e.topic)}${recording}</div><b>${esc(e.title)}</b><span class="xs muted">${esc(cal.name)} · ${fmtDay(evDate(e))} · ${e.mins} min${e.views ? ` · ${e.views.toLocaleString()} views` : ""}</span></a>`;
   }
 
   // ---------- ORG HOST: DASHBOARD ----------

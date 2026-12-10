@@ -112,6 +112,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 P3: top priority
 
 * **FEAT-001** Scraping (Jake, in progress). Replace sample orgs and events with 40–60 real public ones (Theme 2 P1): college virtual info sessions, QuestBridge and access-nonprofit webinars, cultural-center panels. Each one should say “Hosted by X · Listed on Commons” and have a real next-step link. Insert them as published rows in orgs and events, and fill audience, decisions, identities, interests and regions using the keys in “Event tags” above.  
+* **FEAT-022** Past events (implemented). Retain ended online events on organization pages under “Past events” and show each event’s recording status.
 * **FEAT-010** Give one or more teammates the Commons team role (SQL above) so host-submitted events can be approved live in the demo.  
 * **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys.  
 * **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
@@ -147,6 +148,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 | :---- | :---- | :---- |
 | Dec 9 | \#8 | Student community choices in onboarding; recommendation reasons reordered and ranking counts all reasons |
 | Dec 9 | \#7 | Event tags (decision, community, interest, host type) with host-form pickers, feed filters, sample data |
+| Dec 9 | — | FEAT-015: Organization pages use “Past events” and label recordings as available, pending, or unavailable. |
 | Dec 9 | \#6 | Event regions / state matching |
 | Dec 9 | — | BUG-003: question box shows the character limit and a live count (Jake) |
 | Dec 9 | \#5 | App moved from mvp/ to repo root |
