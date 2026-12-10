@@ -1,0 +1,77 @@
+/* Commons theme: component normalization (visual-design).
+   Loaded after styles.css and tokens.css. It restyles existing class names only:
+   no markup, data-act, data-bind or id changes. When styles.css is cleaned up (P6),
+   rules here move into it and this file shrinks. */
+
+/* ---------- base type: snap to loaded weights, 11px floor ---------- */
+body{font:var(--text-body) var(--font-sans);color:var(--pine)}
+h1,h2,.reg-head,.tbl th,.due small,.sch .amt,.cal-mini td.has span{font-weight:600}
+.btn,.chip,.tabs button,.tabs a,.field>span{font-weight:500}
+.btn.primary{font-weight:600}
+h1{font:600 var(--text-h1) var(--font-sans);letter-spacing:-.02em}
+h2{font:600 var(--text-h2) var(--font-sans)}
+h3{font:600 var(--text-h3) var(--font-sans)}
+.eyebrow,.results-meta,.event-foot,.host-counts,.prototype-label,.host-card .eyebrow,.thread-card .eyebrow,.verification-page>.subtitle,.fact .ic.date small,.review-steps{font-size:var(--text-floor)}
+.opt small,.verification-options small{font-size:12px}
+@media(max-width:767px){
+  .ev .time,.event-foot,.thread-card .eyebrow,.verification-page>.subtitle,.prototype-label,.status-tag,.nav a{font-size:var(--text-floor)}
+}
+
+/* ---------- page heads: one rhythm (eyebrow, H1 32, subtitle); Discover keeps Display ---------- */
+.page-head h1,.verification-card h1,.ed h1,.thread-layout h1,.onboarding-flow h1{font-size:32px;line-height:1.16}
+.feed-heading h1{font:600 var(--text-display) var(--font-sans);letter-spacing:-.02em}
+.eyebrow{letter-spacing:.08em;color:var(--pine-700)}
+@media(max-width:767px){.page-head h1,.verification-card h1,.ed h1,.thread-layout h1{font-size:28px}.feed-heading h1{font-size:36px}}
+
+/* ---------- topbar: one background token ---------- */
+.topbar{background:var(--topbar-bg)}
+
+/* ---------- radius: 4 / 8 / 16 / full ---------- */
+.cover,.ev .cover,.due,.fact .ic,.logo,.opt,.input,select.input,textarea.input,.tabs,.icon-btn,.btn,.btn.sm,.verify-banner,.flag,.note{border-radius:var(--radius-sm)}
+.modal,.cal-mini,.workspace-thumb{border-radius:var(--radius-md)}
+.status-tag,.pill,.pill.verified,.pill.outline,.pill.sponsor{border-radius:var(--radius-xs)}
+.chip,.toast,.sw{border-radius:var(--radius-full)}
+
+/* ---------- tags: one look (mono 11, uppercase, 4px) ---------- */
+.status-tag,.pill{font:400 var(--text-tag) var(--font-mono);letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;gap:6px}
+.pill.verified{padding:4px 8px}
+.status-tag svg,.pill svg{width:12px;height:12px}
+
+/* ---------- selected state: pine-50 fill and pine border (same size as unselected; options keep their check icon) ---------- */
+.chip.on{background:var(--pine-50);color:var(--pine);border-color:var(--pine);box-shadow:inset 0 0 0 .5px var(--pine)}
+.opt.on,.verification-options .opt.on{background:var(--pine-50);border-color:var(--pine);box-shadow:inset 0 0 0 .5px var(--pine)}
+.cover-choice.selected{border-color:var(--pine);background:var(--pine-50)}
+
+/* ---------- links: one style ---------- */
+.link,.text-link{text-decoration:underline;text-decoration-thickness:1.25px;text-underline-offset:4px;text-decoration-color:var(--pine-400);transition:text-decoration-color var(--dur-ui) ease}
+@media(hover:hover) and (pointer:fine){.link:hover,.text-link:hover{text-decoration-color:var(--pine)}}
+
+/* ---------- errors: one style ---------- */
+.error-text,.question-error{color:var(--error-fg);font-size:13px}
+.host-error{color:var(--error-fg);background:var(--error-bg);border-radius:var(--radius-sm)}
+
+/* ---------- shadows: pine-tinted only ---------- */
+.sw:after{box-shadow:var(--shadow-knob)}
+.modal{box-shadow:var(--elevation-2)}
+.modal-bg{background:var(--scrim)}
+.toast{box-shadow:var(--elevation-1)}
+
+/* ---------- icons: thin 1.5 stroke, round caps (overrides the 1.8 attribute) ---------- */
+svg[viewBox="0 0 24 24"][stroke-width]{stroke-width:var(--stroke-icon)}
+
+/* ---------- hover: tint only, pointer devices only ---------- */
+@media(hover:none){.ev:hover,.sch:hover{background:var(--cream-100);border-color:var(--pine-200)}}
+
+/* ---------- avatar faces ---------- */
+.avatar.avatar-face{background:transparent;overflow:hidden;padding:0}
+.avatar.avatar-face svg{width:100%;height:100%;display:block}
+
+/* ---------- empty and loading states get a face ---------- */
+.empty{border-color:var(--pine-200);color:var(--pine-700)}
+.empty::before{content:"";display:block;width:44px;height:44px;margin:0 auto 12px;background:var(--face-mist) center/contain no-repeat}
+.empty.is-loading{border:0}
+.empty.is-loading::before{background-image:var(--face-citron);animation:cm-breathe 1.6s var(--ease-in-out) infinite alternate}
+
+/* ---------- Discover heading art: Dawn Axis (lines, a dashed circle, one filled circle) ---------- */
+.heading-art{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 168' fill='none' stroke-linecap='round'%3E%3Cpath d='M0 124H240M76 0V150' stroke='%23344847' stroke-opacity='.3' stroke-width='1.25'/%3E%3Ccircle cx='76' cy='124' r='34' stroke='%23344847' stroke-opacity='.6' stroke-width='1.5' stroke-dasharray='4 7'/%3E%3Ccircle cx='170' cy='96' r='28' fill='%23D1C406'/%3E%3Ccircle cx='222' cy='124' r='4' fill='%23344847'/%3E%3C/svg%3E") center/contain no-repeat}
+.heading-art>div,.heading-art>i{display:none}

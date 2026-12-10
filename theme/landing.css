@@ -1,0 +1,55 @@
+/* Commons landing (signed-out #/). All classes are ld-* so nothing collides with app styles.
+   The orbit (theme/landing.js) is an ellipse sized from the stage, so it never crosses the hero text. */
+.ld{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;color:var(--pine);font-family:var(--font-sans);isolation:isolate}
+.ld-bg{position:absolute;inset:0;background:var(--grad-orbit);z-index:-2}
+.ld-grain{position:absolute;inset:0;background:var(--grain);mix-blend-mode:multiply;opacity:var(--grain-opacity);z-index:-1;pointer-events:none}
+
+/* orbit stage: fills the viewport on wide screens */
+.ld-stage{position:absolute;inset:0;pointer-events:none}
+.ld-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ld-lines .ld-dash{animation:cm-dash 4s linear infinite}
+.ld-sat{position:absolute;left:0;top:0;border-radius:50%;overflow:hidden;will-change:transform}
+.ld-photo{border:4px solid var(--white);background:var(--mist)}
+.ld-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ld-citron{background:var(--citron) var(--grain);background-blend-mode:multiply}
+.ld-mist{background:var(--mist) var(--grain);background-blend-mode:multiply}
+.ld-outline{border:1.5px dashed rgba(52,72,71,.55)}
+
+/* header */
+.ld-head{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:24px 48px}
+.ld-brand img{display:block;width:140px;height:auto}
+.ld-nav{display:flex;align-items:center;gap:8px}
+.ld-link,.ld-signin{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:var(--radius-sm);font-size:14px;font-weight:500}
+.ld-signin{background:var(--white);border:1px solid var(--pine-200);font-weight:600}
+
+/* hero copy, centred inside the inner ellipse */
+.ld-hero{position:absolute;left:50%;top:50%;width:min(460px,calc(100% - 40px));transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px;z-index:1}
+.ld-hero>*{animation:cm-rise 500ms var(--ease-out) both}
+.ld-hero>:nth-child(2){animation-delay:60ms}.ld-hero>:nth-child(3){animation-delay:120ms}.ld-hero>:nth-child(4){animation-delay:200ms}.ld-hero>:nth-child(5){animation-delay:260ms}
+.ld-eyebrow{font:400 var(--text-tag) var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--citron-700)}
+.ld-hero h1{font:600 44px/1.08 var(--font-sans);letter-spacing:-.015em}
+.ld-lede{font-size:15px;line-height:1.55;color:var(--pine-700);max-width:360px}
+.ld-ctas{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.ld-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:var(--radius-full);font-size:15px;font-weight:600;background:var(--white);border:1px solid var(--pine-200);transition:transform var(--dur-press) var(--ease-out),background-color var(--dur-ui) ease}
+.ld-cta-primary{background:var(--pine);border-color:var(--pine);color:var(--cream)}
+.ld-cta:active{transform:scale(.97)}
+.ld-browse{font-size:13px;text-decoration:underline;text-decoration-thickness:1.25px;text-underline-offset:4px;text-decoration-color:var(--pine-400)}
+@media(hover:hover) and (pointer:fine){.ld-cta:hover{background:var(--cream-100)}.ld-cta-primary:hover{background:var(--pine-700)}.ld-browse:hover{text-decoration-color:var(--pine)}.ld-link:hover{background:rgba(255,255,255,.5)}}
+
+/* narrow or short screens: stack the orbit above the copy so they can never overlap */
+@media(max-width:1000px),(max-height:640px){
+  .ld{display:flex;flex-direction:column}
+  .ld-head{order:-1}
+  .ld-stage{position:relative;inset:auto;width:100%;height:min(46vh,420px);flex:none}
+  .ld-hero{position:relative;left:auto;top:auto;transform:none;margin:8px auto 56px}
+}
+@media(max-width:767px){
+  .ld-head{padding:16px 20px}
+  .ld-brand img{width:120px}
+  .ld-link{display:none}
+  .ld-hero h1{font-size:34px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ld-lines .ld-dash{animation:none}
+  .ld-hero>*{animation-name:cm-fade}
+}

@@ -1,10 +1,11 @@
-# Commons — Design Guidelines (v0.1)
+# Commons — Design Guidelines (v0.2)
 
 The visual foundations for the Commons prototype. Use this as the source of truth when building or restyling screens.
 
 - **Figma:** [Brand Guide → Design Guidelines page](https://www.figma.com/design/sNs61X1jt5uukq10GL61Es/Brand-Guide?node-id=48-3)
 - **Logo source:** [Brand Guide, node 46:131](https://www.figma.com/design/sNs61X1jt5uukq10GL61Es/Brand-Guide?node-id=46-131)
-- **Tokens:** copy the [CSS block](#css-tokens) at the bottom into `styles.css`.
+- **Tokens:** live in `theme/tokens.css` (loaded after `styles.css`). The [CSS block](#css-tokens) below is a reference copy.
+- **Visual redesign review (v0.2):** the review canvas that set the motion, faces, Dawn backgrounds and landing (Dec 2026).
 
 ---
 
@@ -26,7 +27,7 @@ How Commons should feel at every touchpoint.
 
 ## 02 — Logo
 
-The wordmark: a book and a graduation cap inside the name. It's Pine with Citron and Mist details.
+The wordmark: "Commons" in Pine, where the two "o"s are small faces: a Citron face and a Mist face wearing a graduation cap. The faces are reused across the product (see §09).
 
 - **Use on:** Cream (primary) or White.
 - **Clear space:** keep empty space equal to the height of the "C" on all sides.
@@ -40,7 +41,7 @@ The wordmark: a book and a graduation cap inside the name. It's Pine with Citron
 | Token | Hex | Role | Use for |
 |---|---|---|---|
 | Pine | `#344847` | Primary · ink | Text, logo, primary buttons, icons |
-| Cream | `#F5F4D8` | Base · background | Page backgrounds, large calm surfaces |
+| Cream | `#F5F4EE` | Base · background | Page backgrounds, large calm surfaces. The warmer `#F5F4D8` is now `cream-300`, used in gradients |
 | Mist | `#B2C2CF` | Secondary · surface | Cards, tags, selected states, info callouts |
 | Citron | `#D1C406` | Accent · highlight | Key CTAs, badges, progress, "new". Use sparingly |
 
@@ -68,10 +69,11 @@ The wordmark: a book and a graduation cap inside the name. It's Pine with Citron
 | `pine-100` | `#E7E9E9` | Default border, dividers |
 | `pine-50` | `#F5F6F6` | Subtle fill, row hover |
 | `mist-500` | `#B2C2CF` | Selected state, tag fill |
-| `mist-200` | `#E0E7EC` | Info surface, secondary card |
-| `mist-100` | `#F0F3F5` | Hover on surfaces |
-| `cream-500` | `#F5F4D8` | Page background |
-| `cream-100` | `#FCFCF3` | Alternate section background |
+| `mist-200` | `#E7ECEF` | Info surface, secondary card |
+| `mist-100` | `#F3F5F6` | Hover on surfaces |
+| `cream-500` | `#F5F4EE` | Page background |
+| `cream-300` | `#F5F4D8` | Warm tint in Dawn gradients |
+| `cream-100` | `#FDFCF9` | Alternate section background, card fill |
 | `citron-500` | `#D1C406` | Accent fill only |
 | `citron-700` | `#756E03` | Accent as text or links on light backgrounds (4.7:1 on Cream) |
 
@@ -158,13 +160,56 @@ Mostly flat. Shadows are only for things that float above the page.
 
 - **Shadow color:** always tinted Pine `rgb(52,72,71)`, never pure black.
 - **Sticky header:** Cream at 88% with a 10px backdrop blur; a `pine-100` bottom border appears once the page is scrolled.
-- **No other effects:** no gradients, glows, inner shadows or glass on content. Hover is a tint change (`pine-50` / `mist-100`), not a lift.
+- **Gradients and grain: backgrounds and moments only.** The grainy Dawn gradient (`--grad-dawn`, `--grad-orbit` plus `--grain`) is allowed on page backgrounds (the landing page) and on success moments (onboarding splash, RSVP glow, the next-step line). Never on cards, forms, lists, buttons or text.
+- **No other effects:** no glows, inner shadows or glass on content. Hover is a tint change (`pine-50` / `mist-100`), not a lift.
+
+## 08 — Motion
+
+Motion confirms what the user did. It is never decoration on things people do many times a day.
+
+| Token | Value | Use for |
+|---|---|---|
+| `--ease-out` | `cubic-bezier(.23,1,.32,1)` | Anything entering: modals, toasts, page entry |
+| `--ease-in-out` | `cubic-bezier(.77,0,.175,1)` | Things moving or drawing on screen (hairlines, progress lines) |
+| `--ease-spring` | `cubic-bezier(.34,1.45,.64,1)` | The face popping in. Rare moments only |
+| `--dur-press` | 140ms | Button press: `scale(.97)` on `:active` |
+| `--dur-ui` | 200ms | Modals, small state changes |
+| `--dur-enter` | 320ms | Toast enter (exit is faster, 180ms) |
+| `--dur-moment` | 900ms | Success moments (bloom, ring pulse) |
+
+- **Rules:** animate `transform` and `opacity` (a little `blur` to mask crossfades). UI motion stays under 300ms. Enter with ease-out, never ease-in. No animation on keyboard-repeated actions. Hover effects only under `@media (hover:hover) and (pointer:fine)`.
+- **Success moments** go through one function, `window.celebrate(kind, arg)` in `theme/motion.js`:
+  - `"onboard"`: a full-screen "Get ready to begin" splash (Dawn gradient, hairlines drawing on, the simple face, your picks). About 2s; tap or any key skips.
+  - `"rsvp"`: a quick (~1.4s) "You're going." splash in the same language as onboarding, then a thin ring pulse and a soft Citron/Mist glow behind the registration box. Call it after the re-render.
+  - `"next"` (with the clicked link): the arrow blur-crossfades to a check and a thin Dawn line draws along the card.
+- **Re-render safety:** `render()` replaces `#app` on every change, so celebrations live outside `#app` (or on elements the next render replaces). Page entry runs only on `hashchange`.
+- **Presentation enhancer** (`theme/enhance.js`, no `app.js` changes): onboarding steps slide and fade in their direction and the progress segment grows; the pressed chip, option or follow button eases into its new state without changing size; cards below the fold fade up as you scroll; filtered results refresh softly; Discover gets a Dawn banner with hairline art. It keys off existing classes, so new screens built from those classes inherit it.
+- **Reduced motion:** movement is removed; fades stay.
+
+## 09 — Faces, icons and line art
+
+- **Icons:** the Feather-style set in `ICONS`, drawn at a 1.5 stroke with round caps and joins (set in `theme/components.css`). Sizes 16 / 20 / 24.
+- **Faces:** the logo's "o" faces, built by `window.CommonsFace({ color, expr, hat, mate, size })` in `theme/faces.js`. Colors citron, mist, pine; expressions glance, happy, o, wink, smirk; hats cap, beanie, beret, party, bucket; companions ring (dashed offset), tri, dot. Use them in success states, empty and loading states, and avatar placeholders (`avatar()` returns a face). Not on the landing page.
+- **Line art and floating compositions (Dawn · Axis):** thin 1.25px round-capped lines; mostly outlines with at most one filled, grainy shape per composition; shapes sit on a line or where lines cross. Simple geometry only: circle, quarter, triangle, line, dot. **No semicircles, arches or half-moons in floating compositions or on the landing page.** No flowers, blobs or sparkles.
+- **Event tags:** show one tag per category (Decision, Community, Interest) next to the topic, format and host; the rest sit behind a "+N more" button that opens a panel grouped by category.
+- **Long choice lists:** show the first 8 plus every selected choice, with "Show all N". Long lists of organizations are a two-column board, and multi-step flows keep Back / Continue in a sticky bar.
+- **Landing (signed-out `#/`):** an elliptical orbit of photos and simple circles, wider than tall and sized from the viewport so it never crosses the headline (on narrow or short screens it stacks above the copy). Every construction line runs from one component to another (tangent "belts", chords, short dashed links) and never ends in empty space or at the screen edge.
+
+## 10 — Building UI that inherits the redesign
+
+For feature work after the redesign merges:
+
+1. Use the tokens in `theme/tokens.css` (brand names, not the legacy `--ink`/`--line` aliases).
+2. Reuse existing classes (`.btn`, `.chip`, `.status-tag`, `.card`, `.page-head`, `.empty`); they pick up the unified look automatically.
+3. For a new success state, call `window.celebrate?.("…")` instead of writing a one-off animation.
+4. Avoid new inline `style=` attributes. When you touch a line that already has one, move it to a class ("clean on touch").
+5. Don't edit `theme/*` in a feature PR unless the feature needs a new token or moment; say so in the PR if you do.
 
 ---
 
 ## CSS tokens
 
-Paste into the top of `styles.css`.
+Reference copy. The live tokens (including motion, gradients, grain and faces) are in `theme/tokens.css`, which overrides these values.
 
 ```css
 :root{
