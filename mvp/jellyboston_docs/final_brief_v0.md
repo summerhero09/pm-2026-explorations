@@ -1,5 +1,9 @@
 # App Demo brief
 
+Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
+
+Last updated: Dec 9, 2026 (after PR #8).
+
 ## Links and access
 
 The app is live, saves real data, and redeploys by itself on every push to main. The demo is due Dec 11 and the working app Dec 21\.
@@ -7,8 +11,8 @@ The app is live, saves real data, and redeploys by itself on every push to main.
 | What | Where | How to get access |
 | :---- | :---- | :---- |
 | Live site | [pm-2026-explorations.vercel.app](https://pm-2026-explorations.vercel.app/) | Public |
-| Code | [github.com/summerhero09/pm-2026-explorations](https://github.com/summerhero09/pm-2026-explorations) (app is in mvp/) | Public repo |
-| Hosting | Vercel project in Chris’ github account, root directory mvp, no build step | Chris owns it \- we don’t need access (anything pushed to main will get deployed automatically) |
+| Code | [github.com/summerhero09/pm-2026-explorations](https://github.com/summerhero09/pm-2026-explorations) (app files are at the **repo root**; this mvp/ folder only holds these team docs) | Public repo |
+| Hosting | Vercel project in Chris’ GitHub account, no build step | Chris owns it \- we don’t need access (anything pushed to main deploys automatically). **Root Directory must be blank** (it used to be mvp) — Chris, please confirm in Vercel → Settings → General. If it still says mvp, the site serves this docs folder instead of the app. |
 | Database \+ login | [Supabase project “FigmaChi”](https://supabase.com/dashboard/project/dbqbwudbqravsjkoycub) | Everyone should be invited already |
 
 Supabase settings already done: **Confirm email is off**, so sign-up works instantly and sends no email.
@@ -19,60 +23,83 @@ Sign in from the person icon at the top right of the live site. These are demo a
 
 | Flow | Email | Password | What it can do |
 | :---- | :---- | :---- | :---- |
-| Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions |
+| Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions. Profile state is Connecticut. |
 | Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach |
 | Commons team (Review page) | None yet | — | Approves organizations, events, students and questions at \#/admin |
 
+**Don't use the shared student login to test host sign-up.** Applying for an organization turns the account into a host. This happened once (the “Jellyboston College Admissions” test) and was reverted by hand. To test host applications, sign up a fresh account instead.
+
 No account has the Commons team role yet, so host-submitted events can't be approved. To give an account the role, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
 
-update public.profiles set is\_admin \= true  
-where id \= (select id from auth.users where email \= 'you@example.com');
+```sql
+update public.profiles set is_admin = true
+where id = (select id from auth.users where email = 'you@example.com');
+```
 
-There is also a stray test account, student@demo.org, with one RSVP. Delete it before counting real users.
+Current accounts: the two demo logins above, rose.z@yale.edu and jake.boston@yale.edu (both students), and a stray test account, student@demo.org, with one RSVP. Delete the stray one before counting real users.
 
 ## How it's built
 
 Plain HTML, CSS and JavaScript with no framework and no build step; Supabase holds the data and the logins. The browser talks to Supabase directly, and database row-level security decides what each visitor can read or write.
 
-| File (in mvp/) | Job |
+| File (repo root) | Job |
 | :---- | :---- |
 | index.html | Loads the scripts below in order |
 | config.js | Supabase URL and publishable key (safe to be public) |
 | vendor/supabase.js | Supabase JS client 2.120.0, bundled locally |
-| data.js | Fixed vocabulary only: topics and event formats |
-| api.js | Every read and write: sign-up/in, RSVP, clicks, questions, host apply, event submit, stats, admin review |
-| app.js | All screens and routes (\#/discover, \#/event/\<id\>, \#/host, \#/admin, …) and click handlers |
-| boot.js | Loads data from Supabase, builds the student profile, starts the app |
+| data.js | Fixed vocabulary: topics, event formats, US states, event tag categories (EVENT\_TAGS, STAGES, HOST\_TYPES), student community choices |
+| api.js | Every read and write: sign-up/in, RSVP, clicks, questions, host apply, event submit, stats, admin review. mapEvent() turns DB rows into what app.js renders. |
+| app.js | All screens and routes (\#/discover, \#/event/\<id\>, \#/host, \#/admin, …), recommendation logic (reasonsFor), and click handlers |
+| boot.js | Loads data from Supabase, builds the student profile (STUDENT), starts the app |
 | styles.css | Styling |
 
 | Table | Holds | Who can write |
 | :---- | :---- | :---- |
-| orgs | Host organizations; status pending / verified / rejected | Hosts apply via apply\_org(); only the Commons team changes status |
-| profiles | One per account: role, stage, state, topics, first-gen, need, follows, verification, org\_id, is\_admin | Users edit only their own preference fields |
-| events | Events with next step, join link, speakers (JSON with background tags), status | Verified hosts insert as pending with a required next step; the team publishes |
+| orgs | Host organizations; status pending / verified / rejected; org\_type (university, nonprofit, foundation, community, network, company, commons) | Hosts apply via apply\_org(); only the Commons team changes status |
+| profiles | One per account: role, stage, state, topics, first-gen, need, communities, follows, verification, org\_id, is\_admin | Users edit only their own preference fields. Readable only by the user and admins, never by hosts. |
+| events | Events with next step, join link, speakers (JSON with background tags), audience, regions, decisions, identities, interests, status | Verified hosts insert as pending with a required next step; the team publishes |
 | rsvps | Student RSVPs \+ the “heard of this host before?” answer | Students, own rows, published events only |
 | next\_step\_clicks | One row per next-step click | Anyone, write-only |
 | event\_questions | Questions sent ahead of an event | Students write; the host's org and the team read |
 
 Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only).
 
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities.
+
+### Event tags (roadmap Theme 2, Project 2)
+
+Every event can be tagged in the roadmap's six categories. The three tag lists use short keys; the database **rejects any other value**, so the scraper must use exactly these.
+
+| Category | Stored in | Allowed values (key → label) |
+| :---- | :---- | :---- |
+| Stage | events.audience | junior → Juniors, senior → Seniors |
+| Decision | events.decisions | list → Building a list, aid → Cost & aid, edrd → ED vs. RD, essays → Essays |
+| Audience / community | events.identities | firstgen → First-gen, fgli → FGLI, lgbtq → LGBTQ+, affinity → Cultural & affinity (empty \= all students) |
+| Interest | events.interests | stem, engineering, humanities, arts (empty \= any interest) |
+| Host type | from orgs.org\_type | university → College; nonprofit / foundation / community → Nonprofit; network → Student org; company → Company; commons → Commons team |
+| Format | events.event\_type | Panel, AMA, Workshop, Info session, Q\&A |
+
+Location: events.regions holds **full U.S. state names** (e.g. "New York"). Empty means the event is relevant everywhere; only fill it for state-specific events (state aid, in-state admissions, local programs).
+
+To add a category value: update the check constraint on public.events (or profiles) **and** the matching list in data.js.
+
 ## What works now
 
-Both sides of the core flow work end to end against the live database. All seven organizations and 15 events are fictional samples, shown with a “Sample” label and dated around December 2026\.
+Both sides of the core flow work end to end against the live database. All 8 organizations and 19 events are fictional samples (demo \= true), shown with a “Sample” label and dated December 2026 to February 2027\.
 
 **Student**
 
 * Browse without an account; sign up with a school email, or a counselor's email if the student has no school address. Student status is confirmed by hand on the Review page.  
-* Onboarding (3 skippable steps): application stage, state, topics, optional first-gen and financial-need questions, organizations to follow. Saved to the profile.  
-* Feed filters: keyword search; topic (5 topics); recorded vs live; on Commons vs external; click a calendar day.  
-* “For you” toggle: keeps only events with at least one match and sorts by how many matches. It shows why each event appears (“Because you follow X and a speaker is first-gen like you”). Matches checked: org followed, topic picked, stage vs the event's audience (junior/senior), first-gen student \+ first-gen speaker, and Connecticut (hard-coded).  
-* Event page: host and how it was verified, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review).  
+* Onboarding (3 skippable steps): application stage, state (all 50), topics, optional first-gen and financial-need questions, optional community choices (LGBTQ+, Cultural & affinity; private, never shown to hosts), organizations to follow. Saved to the profile.  
+* Feed filters: keyword search (also matches tag names); Topic, Decision, Community, Interest up front; under “More filters”: Grade, Format, Recording, Host type, Where it is hosted (on Commons vs external), State; click a calendar day.  
+* “For you” toggle: keeps only events with at least one match and ranks by how many reasons match. Each card shows the top two reasons (“Because you're in Connecticut and it's for first-gen and lower-income students”). Reasons, most specific first: event lists the student's state, event matches a community they chose, org followed, first-gen/FGLI event for a first-gen or aid-seeking student (or a first-gen speaker), grade vs the event's audience, topic picked.  
+* Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
 * RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.
 
 **Host**
 
 * Sign up with a work email, then apply to verify the organization; the email must be on the org's domain. The org stays pending until the Commons team approves it.  
-* Create an event in 3 steps: details plus optional join link, cover and a required next step, then a guidelines check. Submitted events stay hidden until approved.  
+* Create an event in 3 steps: details (format, topic, grade, optional decision / community / interest tags, optional states; host type is shown from the verified org and can't be changed), optional join link, cover and a required next step, then a guidelines check. Submitted events stay hidden until approved.  
 * Event page for hosts: RSVPs, % of attendees new to the host, next-step clicks, questions sent ahead. Totals only, never individual students.  
 * Plan page compares the free plan with the proposed Partner plan; preview only, no billing.
 
@@ -80,50 +107,57 @@ Both sides of the core flow work end to end against the live database. All seven
 
 * Review page (\#/admin): approve or reject pending organizations, events, students and questions.
 
-## What's still missing
+## Priority List
 
-The biggest gaps are real events, the \$100 payment, and a team account to approve things. The roadmap marks these MVP projects as partly built: tagging (Theme 2 P2), personalization (Theme 2 P3) and verified mentors (Theme 1 P1).
+P3: top priority
 
-**Before the Dec 11 demo**
+* **FEAT-001** Scraping (Jake, in progress). Replace sample orgs and events with 40–60 real public ones (Theme 2 P1): college virtual info sessions, QuestBridge and access-nonprofit webinars, cultural-center panels. Each one should say “Hosted by X · Listed on Commons” and have a real next-step link. Insert them as published rows in orgs and events, and fill audience, decisions, identities, interests and regions using the keys in “Event tags” above.  
+* **FEAT-010** Give one or more teammates the Commons team role (SQL above) so host-submitted events can be approved live in the demo.  
+* **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys.  
+* **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
 
-- [ ] Give one or more teammates the Commons team role (SQL above) so events can be approved live.  
-- [ ] Replace the sample orgs and events with 40–60 real public ones (Theme 2 P1): college virtual info sessions, QuestBridge and access-nonprofit webinars, cultural-center panels. Each one should say “Hosted by X · Listed on Commons” and have a real next-step link. Insert them as published rows in orgs and events.  
-- [ ] Record a short screen recording of the core flow as a backup for the live demo.
+P2: medium priority
 
-**Before the Dec 21 deadline**
+* **FEAT-012** \$100 payment (due Dec 21): add a Stripe Payment Link button (or take payment outside the app) on the host Plan page for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
+* **FEAT-005** \[Post-MVP\] Personalization gaps: ranking doesn't use past RSVPs (the roadmap says it should); it's still a count of matching reasons, with no weights.
 
-- [ ] \$100 payment: add a Stripe Payment Link button (OR NOT, they can just pay us lol) on the host Plan page for whatever the team sells (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
-- [ ] Event tags to match the roadmap's 6 categories. Today events have a topic, an audience (junior/senior) and a format. Missing: decision (list / cost and aid / ED vs RD / essays), audience tags (first-gen, FGLI, affinity), interest (STEM, arts…) and host type. Each needs a field on the host form, filters in the feed, and seed data.  
-- [ ] Personalization gaps: ranking doesn't use past RSVPs (the roadmap says it should), and “for you” is just a count of matches.  
-- [ ] Location: students pick a state, but events have no region field, so only Connecticut matches. Add a region or “most relevant to” field on events if local tailoring stays in scope.  
-- [ ] Hosts can't edit or cancel an event, change its join link, or add a recording link or summary after it ends. Do these with SQL until they're built.  
-- [ ] No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.  
-- [ ] Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
-- [ ] Check the main screens on a phone.
+P1: low priority (After Dec 11)
+
+* **FEAT-006** Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.  
+* **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.  
+* **FEAT-008** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
+* **FEAT-009** Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).  
+* **FEAT-013** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).
+
+Bugs are tracked separately in Commons\_bug\_list.md.
 
 **Post-MVP in the roadmap (don't build now):** follow-up Q\&A threads with anonymous names, fee waiver and cost facts, recap emails and deadline reminders, counselor weekly share links, the reach-new-students boost, and Partner cross-event reporting.
 
+## Done
+
+* **FEAT-002** Event tags in the roadmap's 6 categories: tag fields on the host form, feed filters for every category, tags on event pages, all sample events tagged, plus 4 new sample events so every filter value has a match (PR \#7).  
+* **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
+* **FEAT-014** Students choose their own community tags in onboarding (LGBTQ+, Cultural & affinity), private to the student; matching events are recommended. Reasons the student chose (state, community) now show first, and ranking counts all reasons, not just the two on the card (PR \#8).  
+* Shared student test account restored to a student after it was accidentally turned into a host (DB fix, no PR).  
+* App moved out of mvp/ to the repo root (PR \#5).
+
+## Changelog
+
+| Date | PR | Change |
+| :---- | :---- | :---- |
+| Dec 9 | \#8 | Student community choices in onboarding; recommendation reasons reordered and ranking counts all reasons |
+| Dec 9 | \#7 | Event tags (decision, community, interest, host type) with host-form pickers, feed filters, sample data |
+| Dec 9 | \#6 | Event regions / state matching |
+| Dec 9 | — | BUG-003: question box shows the character limit and a live count (Jake) |
+| Dec 9 | \#5 | App moved from mvp/ to repo root |
+| Dec 9 | — | BUG-001: recommendation reasons read naturally after “Because” (Jake) |
+
 ## Working on it safely
 
-* **Run locally:** open mvp/index.html through any static server (e.g. python3 \-m http.server \-d mvp). It talks to the live database, so anything you create locally is real data.  
+* **Run locally:** from the repo root, run python3 \-m http.server and open http://localhost:8000. It talks to the live database, so anything you create locally is real data.  
 * **Deploys:** every push to main goes live within a minute. Use a branch and pull request for anything risky.  
-* **Database changes:** make them in the Supabase SQL editor. Every new table needs row-level security turned on and policies added, or the browser can't read it, or worse, anyone can write to it. The key in config.js is the public one; never put the service-role key in the repo.  
-* **Clearing sample data:** sample rows have demo \= true. Commons Demo College (id \= 'demo-host') is also marked demo but backs the test host login, so keep it: delete from public.orgs where demo and id \<\> 'demo-host'; removes the sample orgs and their events.  
+* **Database changes:** make them as migrations (Supabase SQL editor or the Supabase MCP apply\_migration) and list them in this doc. Every new table needs row-level security turned on and policies added, or the browser can't read it, or worse, anyone can write to it. Students can only update the profile columns that have a column-level grant (full\_name, school, stage, state, topics, first\_gen, need, following, communities); a new student-editable column needs grant update (col) on public.profiles to authenticated. The key in config.js is the public one; never put the service-role key in the repo.  
+* **Clearing sample data:** sample rows have demo \= true. Commons Demo College (id \= 'demo-host') is also marked demo but backs the test host login, so keep it: delete from public.orgs where demo and id \<\> 'demo-host'; removes the sample orgs and their events. The test student's profile is set to Connecticut, and the Connecticut aid-letter sample event (e8) shows off state matching, so keep or replace that example.  
 * **Times:** events are stored in UTC (starts\_at) and shown in each visitor's own time zone.  
+* **Privacy rule from the roadmap:** student identity choices (first-gen, need, communities) are optional and never shared with hosts. Don't add anything that exposes profiles to hosts; host stats stay as totals.  
 * **Grading checks** from the assignment: the core flow works without hand-holding, matches the MVP scope in the doc (or the Dec 21 submission explains changes), and graders can open it with a test login.
-
-## Priority List
-P3: top priority
-* **FEAT-001** Scraping. Replace sample orgs and events with 40-60 real public ones
-* **FEAT-002** [A] Event tags to match the roadmap's 6 categories. Today events have a topic, an audience (junior/senior) and a format. Missing: decision (list / cost and aid / ED vs RD / essays), audience tags (first-gen, FGLI, affinity), interest (STEM, arts…) and host type. Each needs a field on the host form, filters in the feed, and seed data.
-* **FEAT-003** [B] Location: students pick a state, but events have no region field, so only Connecticut matches. Add a region or “most relevant to” field on events if local tailoring stays in scope.
-* **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. [after we finish all features]
-
-P2: medium priority
-* **FEAT-005** [Post-MVP] Personalization gaps: ranking doesn't use past RSVPs (the roadmap says it should), and “for you” is just a count of matches.
-
-P1: low priority (After Dec 11)
-* **FEAT-006** Hosts can't edit or cancel an event, change its join link, or add a recording link or summary after it ends. Do these with SQL until they're built.
-* **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.
-* **FEAT-008** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.
-* **FEAT-009** Check the main screens on a phone.
