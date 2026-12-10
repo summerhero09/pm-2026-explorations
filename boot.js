@@ -10,7 +10,7 @@ window.studentTags = function (s) {
     window.STUDENT = {
       fullName: p.full_name || (API.user ? API.user.email.split("@")[0] : ""),
       grade: p.stage || "", state: p.state || "", fg: p.first_gen || null, fw: p.need || null,
-      topics: p.topics || [], following: p.following || [], tags: []
+      topics: p.topics || [], following: p.following || [], communities: p.communities || [], tags: []
     };
     window.STUDENT.tags = window.studentTags(window.STUDENT);
     window.ORG = { cal: p.org_id || null };
