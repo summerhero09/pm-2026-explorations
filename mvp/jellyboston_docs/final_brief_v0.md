@@ -2,7 +2,7 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 9, 2026 (after PR #8).
+Last updated: Dec 9, 2026 (after PR #10).
 
 ## Links and access
 
