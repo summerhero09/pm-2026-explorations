@@ -170,6 +170,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 10 | — | FEAT-001: Imported the first 11 reviewed organizers and 11 external events into FigmaChi with migration `20261210050409_feat001_real_catalog`. An exact-batch unpublish script is in `supabase/rollbacks/`. |
 | Dec 9 | \#12 | Students can suggest hosts (Organizations page pop-up); invite-host email function; Review page list; migration host\_suggestions |
 | Dec 9 | \#10 | Student accounts are barred from hosting (host pages + apply\_org check); migration students\_cannot\_host |
 | Dec 9 | \#8 | Student community choices in onboarding; recommendation reasons reordered and ranking counts all reasons |
