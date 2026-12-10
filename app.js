@@ -436,7 +436,7 @@ ${esc(draft.text)}</textarea>
   // ---------- CALENDARS ----------
   function calendars() {
     const list=CALENDARS.filter(c=>c.status==="verified"&&(S.orgType==="all" || ORG_DETAILS[c.id]?.type===S.orgType) && (c.name+" "+c.kind+" "+c.blurb).toLowerCase().includes(S.orgSearch.toLowerCase()));
-    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div></div>
+    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${!(API.profile && API.profile.role === "host") ? `<button class="btn" data-act="suggesthost">${ic("plus")}Suggest a host</button>` : ""}</div>
     <div class="org-filters"><div class="search-box">${ic("search")}<input id="orgSearch" aria-label="Search organizations" placeholder="Search organizations or programs" value="${esc(S.orgSearch)}"></div><label class="compact-select"><span class="sr-only">Organization type</span><select data-filter="orgType"><option value="all">All organization types</option>${Object.entries(ORG_TYPES).map(([k,v])=>`<option value="${k}" ${S.orgType===k?'selected':''}>${v}</option>`).join('')}</select></label>${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
     <p class="results-meta" role="status">${list.length} organization${list.length===1?'':'s'}</p><div class="host-board">${list.map(c=>`<article class="host-card"><a href="#/calendar/${c.id}"><div class="org-cover">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div><div class="org-card-body"><div class="row between">${logo(c,44)}<span class="org-verified" title="${esc(c.verify)}">${badge('Verified','shield','success')}</span></div><p class="eyebrow">${esc(c.kind)}</p><h2>${esc(c.name)}</h2><p class="muted small">${esc(c.blurb)}</p><div class="host-counts"><span>${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} events</span>${ic('chevR')}</div></div></a><div class="org-card-footer"><button class="btn block ${S.following.has(c.id)?'':'primary'}" data-act="follow" data-v="${c.id}">${ic(S.following.has(c.id)?'check':'plus')}${S.following.has(c.id)?'Following':'Follow organization'}</button></div></article>`).join('')}</div>${!list.length?'<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p><button class="btn" data-act="clearorg">Reset filters</button></div>':''}`;
   }
@@ -584,7 +584,22 @@ ${esc(draft.text)}</textarea>
       ${sec('Events', Q.events, e => `<div class="card flat stack-s"><b>${esc(e.title)}</b><span class="small muted">${esc(e.org)} · ${new Date(e.starts_at).toLocaleString()} · next step ${esc(e.next_step_url || 'none')}${e.sponsored ? ' · sponsored by ' + esc(e.sponsor) : ''}</span>${btns('event', e.id, 'published', 'rejected')}</div>`)}
       ${sec('Students', Q.students, s => `<div class="card flat stack-s"><b>${esc(s.name || s.email)}</b><span class="small muted">${esc(s.email)}${s.school ? ' · ' + esc(s.school) : ''}${s.method ? ' · ' + esc(s.method) : ''}</span>${btns('student', s.id, 'verified', 'rejected')}</div>`)}
       ${sec('Questions', Q.questions, q => `<div class="card flat stack-s"><p>${esc(q.body)}</p><span class="small muted">${esc(q.event)}</span>${btns('question', q.id, 'approved', 'rejected')}</div>`)}
+      ${suggestionsSection()}
     </div>`;
+  }
+  function suggestionsSection() {
+    if (!S.adminSugg) { S.adminSugg = "loading"; API.hostSuggestions().then(r => { S.adminSugg = r; rerender(); }).catch(err => { S.adminSugg = { error: err.message }; rerender(); }); }
+    const L = S.adminSugg;
+    if (L === "loading") return '<section class="card stack"><h2>Host suggestions</h2><p class="small muted">Loading…</p></section>';
+    if (L.error) return `<section class="card stack"><h2>Host suggestions</h2><p class="small muted">${esc(L.error)}</p></section>`;
+    const tone = { queued: "warning", failed: "warning", sending: "neutral", emailed: "success", duplicate: "neutral", skipped: "neutral" };
+    const open = L.filter(x => x.status === "queued" || x.status === "failed").length;
+    const row = (x) => {
+      const mail = `mailto:${encodeURIComponent(x.contact_email)}?subject=${encodeURIComponent("A student suggested " + x.org_name + " for Commons")}&body=${encodeURIComponent(inviteText(x.org_name, x.contact_name))}`;
+      const actions = x.status === "queued" || x.status === "failed" ? `<div class="row"><button class="btn sm primary" data-act="sgsend" data-v="${esc(x.id)}">Send invite</button><a class="btn sm" href="${esc(mail)}">Email it myself</a><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="emailed">Mark emailed</button><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="skipped">Skip</button></div>` : "";
+      return `<div class="card flat stack-s"><div class="row between"><b>${esc(x.org_name)}</b>${badge(x.status, x.status === "emailed" ? "check" : "clock", tone[x.status] || "neutral")}</div><span class="small muted">${x.contact_name ? esc(x.contact_name) + " · " : ""}${esc(x.contact_email)}${x.website ? " · " + esc(x.website) : ""} · ${new Date(x.created_at).toLocaleDateString()}${x.emailed_at ? " · emailed " + new Date(x.emailed_at).toLocaleDateString() : ""}</span>${x.note ? `<p class="small">“${esc(x.note)}”</p>` : ""}${x.error ? `<p class="small error-text">${esc(x.error)}</p>` : ""}${actions}</div>`;
+    };
+    return `<section class="card stack"><h2>Host suggestions · ${open} to invite</h2><p class="small muted">Suggested by students. Each contact gets one email at most; the student is never named.</p>${L.length ? L.map(row).join("") : '<p class="small muted">No suggestions yet.</p>'}</section>`;
   }
   function hostPlan() {
     return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>A plan for your organization.</h1><p class="muted">Host freely. Pay for deeper reporting when you need it.</p></div><span class="pill outline">${hostPlanLabel()}</span></div><div class="cols2"><section class="card stack"><p class="eyebrow">COMMUNITY</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and host resources</li><li>Registrations and basic attendance counts</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${S.orgPlan==='Free'?badge('Current plan','check','success'):'<button class="btn" data-act="planpreview" data-v="Free">Preview Community plan</button>'}</section><section class="card stack"><p class="eyebrow">PARTNER · ANNUAL SUBSCRIPTION</p><h2>Understand your impact.</h2><p>For organizations running an ongoing college-access program.</p><ul class="plan-features"><li>Everything in Community</li><li>Reports across events and application seasons</li><li>Aggregate audience and engagement trends</li><li>Reporting exports and team reporting tools (proposed)</li></ul><p class="small muted">Proposed billing: one organization, billed yearly. Price to be validated with pilot partners.</p><button class="btn primary" data-act="planpreview" data-v="Partner">${S.orgPlan==='Partner'?'Partner preview active':'Preview Partner plan'}</button><p class="small muted">Demo only · no purchase or billing</p></section></div><section class="card stack" style="margin-top:24px"><h2>Sponsorship is separate.</h2><p>Optional, clearly labeled placements are purchased per campaign. They do not change recommendation ranking or buy faster review.</p><p class="small muted">Commercial programs pay to be featured and are labeled Sponsored. A subscription is never a student-facing trust badge.</p></section>`;
@@ -615,6 +630,38 @@ ${esc(draft.text)}</textarea>
       <aside class="card stack"><h2>How verification works</h2><div class="status">${[['Work email on your organization’s domain','Checked automatically when you submit.'],['Commons reviews the organization','A person on our team confirms it, usually within one business day.'],['Every event is reviewed too','Verification confirms who you are, not each event.']].map(([t,d])=>`<div class="st"><span class="n"></span><div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join('')}</div></aside></div>`;
   }
   // ---------- account + RSVP helpers ----------
+  // ---------- SUGGEST A HOST ----------
+  function inviteText(org, contact) {
+    return `${contact ? "Hi " + contact + "," : "Hi there,"}\n\nA high school student using Commons suggested that ${org} host a live session for students there.\n\nCommons is a free, verified events feed that helps high-school juniors and seniors, especially first-generation and lower-income students, find college guidance. It's a pilot built by a team of Yale students.\n\nHosting is free: verify your organization with a work email, post a live Q&A, panel or info session, and point students to one clear next step.\n\nApply to host: ${location.origin}${location.pathname}#/host\n\nYou're getting this one email because a student suggested you. If you'd rather not hear from us, just reply and let us know.\n\nThe Commons team`;
+  }
+  function suggestModal() {
+    const f = (id, label, attrs = "") => `<label class="field"><span>${label}</span><input class="input" id="${id}" ${attrs}></label>`;
+    modal(`<form class="stack" id="suggestForm" novalidate><div class="row between"><p class="eyebrow">SUGGEST A HOST</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>Who should host on Commons?</h2><p class="small muted">Know a college office, nonprofit, scholarship program or student group that should run sessions here? We'll email them once with a link to apply. We never share your name.</p>
+      ${f("sgOrg", "Organization name", 'maxlength="120" placeholder="e.g. Lincoln College Admissions" autocomplete="organization"')}
+      ${f("sgName", "Contact name <span class=\"muted\">· optional</span>", 'maxlength="120" placeholder="Who should we address it to?"')}
+      ${f("sgEmail", "Contact email", 'type="email" maxlength="254" placeholder="admissions@lincoln.edu"')}
+      ${f("sgSite", "Website <span class=\"muted\">· optional</span>", 'maxlength="300" placeholder="lincoln.edu"')}
+      <label class="field"><span>Why they'd be great <span class="muted">· optional, only the Commons team sees this</span></span><textarea class="input" id="sgNote" rows="2" maxlength="500"></textarea></label>
+      <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="sgOk" style="flex:none;margin-top:2px"> <span>This is a public or work contact for the organization, and it's OK for Commons to email them once about hosting.</span></label>
+      <p class="error-text" id="sgErr" role="alert"></p>
+      <div class="row"><button class="btn primary" type="submit" id="sgSend">Send suggestion</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`);
+    $("#sgOrg").focus();
+  }
+  async function sendSuggestion() {
+    const v = (id) => ($("#" + id).value || "").trim(), err = $("#sgErr"), btn = $("#sgSend");
+    const fields = { org: v("sgOrg"), name: v("sgName"), email: v("sgEmail"), website: v("sgSite"), note: v("sgNote") };
+    err.textContent = "";
+    if (fields.org.length < 2) { err.textContent = "Add the organization's name."; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fields.email)) { err.textContent = "Add a valid contact email."; return; }
+    if (!$("#sgOk").checked) { err.textContent = "Confirm it's OK for us to email this contact once."; return; }
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      const r = await API.suggestHost(fields);
+      closeModal();
+      toast(r.status === "duplicate" ? "Thanks! They've already been suggested, so we won't email them twice." : r.sent ? `Thanks! We emailed ${fields.org} an invite to host.` : `Thanks! We'll invite ${fields.org} to host.`);
+    } catch (e) { err.textContent = e.message || "Couldn't send. Try again."; btn.disabled = false; btn.textContent = "Send suggestion"; }
+  }
+
   function heardModal(id) {
     const e = evById(id), c = calById(e.cal);
     modal(`<div class="stack"><p class="eyebrow">ONE QUICK QUESTION</p><h2>Had you heard of ${esc(c.name)} before Commons?</h2><p class="small muted">This helps hosts see whether they're reaching new students. They only ever see totals.</p><div class="row"><button class="btn primary" data-act="heard" data-e="${esc(id)}" data-v="no">No, new to me</button><button class="btn" data-act="heard" data-e="${esc(id)}" data-v="yes">Yes, I had</button><button class="btn ghost" data-act="heard" data-e="${esc(id)}" data-v="skip">Skip</button></div></div>`);
@@ -684,6 +731,7 @@ ${esc(draft.text)}</textarea>
 
   document.addEventListener("submit", (ev) => {
     const form = ev.target;
+    if (form.id === "suggestForm") { ev.preventDefault(); sendSuggestion(); return; }
     if (form.id !== "event-question") return;
     ev.preventDefault();
     return submitQuestion(form.dataset.eventId, $("#preq", form).value);
@@ -703,7 +751,11 @@ ${esc(draft.text)}</textarea>
       case "authsubmit": authSubmit(); break;
       case "signout": API.signOut().then(()=>location.replace(location.pathname)); break;
       case "review": { el.disabled=true; API.adminReview(el.dataset.k, v, el.dataset.d).then(()=>{ toast("Saved"); S.adminQ=null; rerender(); }).catch(err=>{ toast(err.message); el.disabled=false; }); break; }
-      case "adminreload": S.adminQ=null; rerender(); break;
+      case "adminreload": S.adminQ=null; S.adminSugg=null; rerender(); break;
+      case "suggesthost": if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
+      case "closemodal": closeModal(); break;
+      case "sgsend": { el.disabled = true; API.sendInvite(v).then(r => { toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : "Not sent: " + (r.status || "unknown")); S.adminSugg = null; rerender(); }).catch(err => { toast("Couldn't send: " + err.message); el.disabled = false; }); break; }
+      case "sgstatus": API.setSuggestionStatus(v, el.dataset.d).then(() => { S.adminSugg = null; rerender(); }).catch(err => toast("Couldn't update: " + err.message)); break;
 
       case "close": closeModal(); break;
       case "topic": S.topic = v; rerender(); break;

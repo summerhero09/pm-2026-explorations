@@ -295,6 +295,8 @@ textarea.input{min-height:90px;resize:vertical}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .modal-bg{position:fixed;inset:0;background:rgba(29,28,26,.35);display:grid;place-items:center;z-index:40;padding:20px}
 .modal{background:var(--surface);border-radius:18px;max-width:440px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal{max-height:calc(100vh - 40px);overflow-y:auto}
+.modal .modal-x{float:none;flex:none}
 .modal-x{float:right;border:0;background:var(--sunk);border-radius:50%;width:28px;height:28px;display:grid;place-items:center}
 .modal-x svg{width:14px;height:14px}
 .empty{text-align:center;padding:36px 16px;color:var(--muted);border:1px dashed var(--line-2);border-radius:var(--radius)}
