@@ -1,4 +1,4 @@
-// invite-host: emails one invitation to a host that a student suggested.
+// invite-host: emails one invitation to a host that a student suggested or a verified host referred.
 // Called by the app right after suggest_host() saves the suggestion, and by the
 // Commons team from the Review page to send queued suggestions.
 //
@@ -21,12 +21,14 @@ const json = (body: unknown, status = 200) =>
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
-function inviteEmail(org: string, contact: string | null, signupUrl: string) {
+// referrer: null = a student suggested them (never named); otherwise the name of the verified host org that referred them.
+function inviteEmail(org: string, contact: string | null, signupUrl: string, referrer: string | null) {
   const hi = contact ? `Hi ${contact},` : "Hi there,";
-  const subject = `A student suggested ${org} for Commons`;
+  const subject = referrer ? `${referrer} invited ${org} to host on Commons` : `A student suggested ${org} for Commons`;
+  const who = referrer ? `${referrer}, which hosts sessions for students on Commons, recommended` : "A high school student using Commons suggested";
   const text = `${hi}
 
-A high school student using Commons suggested that ${org} host a live session for students there.
+${who} that ${org} host a live session for students there.
 
 Commons is a free, verified events feed that helps high-school juniors and seniors, especially first-generation and lower-income students, find college guidance from colleges, nonprofits and student groups. It's a pilot built by a team of Yale students.
 
@@ -34,15 +36,15 @@ Hosting is free: verify your organization with a work email, post a live Q&A, pa
 
 Apply to host: ${signupUrl}
 
-You're getting this one email because a student suggested you. We won't email you again unless you sign up. If you'd rather not hear from us, just reply and let us know.
+You're getting this one email because ${referrer ? "another organization referred" : "a student suggested"} you. We won't email you again unless you sign up. If you'd rather not hear from us, just reply and let us know.
 
 The Commons team`;
   const html = `<p>${esc(hi)}</p>
-<p>A high school student using Commons suggested that <b>${esc(org)}</b> host a live session for students there.</p>
+<p>${esc(who)} that <b>${esc(org)}</b> host a live session for students there.</p>
 <p>Commons is a free, verified events feed that helps high-school juniors and seniors, especially first-generation and lower-income students, find college guidance from colleges, nonprofits and student groups. It's a pilot built by a team of Yale students.</p>
 <p>Hosting is free: verify your organization with a work email, post a live Q&amp;A, panel or info session, and point students to one clear next step (an application, a scholarship, a program).</p>
 <p><a href="${esc(signupUrl)}" style="display:inline-block;padding:10px 18px;background:#1d3b2a;color:#fff;border-radius:8px;text-decoration:none">Apply to host on Commons</a></p>
-<p style="color:#666;font-size:13px">You're getting this one email because a student suggested you. We won't email you again unless you sign up. If you'd rather not hear from us, just reply and let us know.</p>
+<p style="color:#666;font-size:13px">You're getting this one email because ${referrer ? "another organization referred" : "a student suggested"} you. We won't email you again unless you sign up. If you'd rather not hear from us, just reply and let us know.</p>
 <p>The Commons team</p>`;
   return { subject, text, html };
 }
@@ -88,7 +90,12 @@ Deno.serve(async (req) => {
   }
 
   const site = (Deno.env.get("SITE_URL") || "https://pm-2026-explorations.vercel.app").replace(/\/$/, "");
-  const mail = inviteEmail(s.org_name, s.contact_name, `${site}/#/host`);
+  let referrer: string | null = null;
+  if (s.referrer_role === "host" && s.referrer_org) {
+    const { data: ro } = await admin.from("orgs").select("name").eq("id", s.referrer_org).maybeSingle();
+    referrer = ro?.name || null;
+  }
+  const mail = inviteEmail(s.org_name, s.contact_name, `${site}/#/host`, referrer);
   const replyTo = Deno.env.get("INVITE_REPLY_TO");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
