@@ -2,9 +2,11 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 10, 2026 (FIX-002).
+Last updated: Dec 10, 2026, evening (host referrals + presentation content).
 
 **Status in one line:** the core student and host flows, event tags, location matching, student community choices and host suggestions all work end to end on the live database with sample data. Before the Dec 11 demo we still need real events (Jake's scraper), and a quick click-through of the live site. See **Open decisions** and the **Priority List** below.
+
+**For the Dec 11 presentation:** both demo logins are loaded with content (see **Presentation demo content**). Jake's FEAT-024 and FIX-001 migrations were applied to Supabase on Dec 10 at 5:40 pm; before that, finishing onboarding on the live site failed because profiles.academic\_interests didn't exist. **When a PR adds a file under supabase/migrations/, someone must also apply it to the FigmaChi project** (Supabase MCP apply\_migration or SQL editor), or the live app breaks.
 
 **Rollout status:** FEAT-023 is in main. FIX-001 and FEAT-024 passed local workflow checks. Their migrations still need PostgreSQL verification and application before frontend deployment. Catalog retagging is a separate batch for review.
 
@@ -27,8 +29,8 @@ Sign in from the person icon at the top right of the live site. These are demo a
 
 | Flow | Email | Password | What it can do |
 | :---- | :---- | :---- | :---- |
-| Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions. Profile state is Connecticut. |
-| Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach |
+| Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions, suggest a host. Verified; Senior in California, first-gen, follows Ashford, Bright Path and Commons Demo College. |
+| Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach, refer other hosts |
 | Commons team (Review page) | team@commons-team.org | 123456789 | Approves organizations, events, students and questions at \#/admin |
 
 **Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
@@ -43,6 +45,16 @@ where id = (select id from auth.users where email = 'you@example.com');
 ```
 
 Current accounts: the two demo logins above, rose.z@yale.edu and jake.boston@yale.edu (both students), and a stray test account, student@demo.org, with one RSVP. Delete the stray one before counting real users.
+
+## Presentation demo content
+
+Added Dec 10 for the presentation (migration demo\_presentation\_content; everything fictional and marked demo).
+
+* **Commons Demo College (host@commons-demo.org)** has 4 events: *First-gen info night* (Dec 16, published: 10 RSVPs, 4 new to the college, 4 next-step clicks, 3 questions), *Reading your financial aid offer* (Jan 13, published: 7 RSVPs, 1 question), *Engineering student panel* (Jan 27, **in review**: approve it live from the Review page with team@commons-team.org), and *Writing your “Why us?” essay* (Nov 18, past: 11 RSVPs, 64% new, 7 clicks, a 3-point summary).  
+* **Demo student (student@commons-demo.org)** is verified, follows Commons Demo College, and has RSVP'd to the info night, the aid Q\&A, Ashford's *I almost crossed Ashford off my list* and *Finding your people: LGBTQ+ and cultural centers*; it has one question on the info night and one host suggestion. Jake's scraped events are external, so students register on the host's site (Commons logs the click) instead of RSVPing.  
+* **Review page** shows two queued host suggestions: one from the student (Lincoln High College Access Club) and one host referral from Commons Demo College (Ridgeview Community College). Their contacts are .example addresses, so nothing can be delivered.  
+* **Placeholder students:** 12 accounts demo.student01–12@commons-demo.org (random passwords, can't sign in, already verified) supply the other RSVPs, clicks and questions, so the host's reach pages show realistic totals. This was a fallback; nothing else needed fake accounts.  
+* **To remove all of it:** delete from public.events where id in ('dh1','dh2','dh3','dh4'); delete from public.host\_suggestions where contact\_email like '%.example.%'; delete from auth.users where email like 'demo.student%@commons-demo.org'; (RSVPs, clicks and questions cascade).
 
 ## How it's built
 
@@ -67,13 +79,13 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 | rsvps | Student RSVPs \+ the “heard of this host before?” answer | Students, own rows, published events only |
 | next\_step\_clicks | One row per next-step click | Anyone, write-only |
 | event\_questions | Questions sent ahead of an event | Students write; the host's org and the team read |
-| host\_suggestions | Hosts suggested by students: org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed) | Students add via suggest\_host() only; they read their own rows. The team reads all and changes status. |
+| host\_suggestions | Hosts suggested by students or referred by verified hosts (referrer\_role student/host, referrer\_org): org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed) | Students add via suggest\_host() only; they read their own rows. The team reads all and changes status. |
 
-Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only), suggest\_host (student accounts only, 5 a day, marks repeat contact emails as duplicates).
+Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only), suggest\_host (students and verified hosts, not reviewers; 5 a day; marks repeat contact emails as duplicates).
 
 Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase): sends one invite email per suggested contact through Resend. It needs secrets RESEND\_API\_KEY and INVITE\_FROM (optional INVITE\_REPLY\_TO, SITE\_URL) set in Supabase → Edge Functions → Secrets. Until they're set, suggestions stay “queued” and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions.
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content. SQL for each is in supabase/migrations/.
 
 Pending rollout: `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
 
@@ -109,6 +121,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * FIX-002 filters explicit stage mismatches before ranking **For you** or selecting **Worth a look**. A senior won't see a junior-only event in either personalized list. Events for both stages or without a stage tag proceed through the usual matching rules.
 * Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
 * RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.  
+* Hosts can refer hosts too: verified hosts get a “Refer a host” button in the host workspace and on the Organizations page. The pop-up says the invite will mention their organization, and the invite email reads “\<Org\> invited \<new org\> to host on Commons”. Student suggestions still never name the student. Unverified hosts and Commons reviewers can't send suggestions.  
 * Suggest a host: on the Organizations page (\#/calendars), signed-in students can click “Suggest a host” and enter the organization, contact name and email, website and an optional note, and confirm it's OK to email them once. The contact gets one invite email with a link to the host sign-up (\#/host). The email never names the student, and each address is emailed at most once.  
 * Student accounts can't become hosts: the host pages show “This is a student account”, and the database refuses organization applications from student accounts.
 
@@ -177,6 +190,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 * **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
 * **FEAT-014** Students choose their own community tags in onboarding (LGBTQ+, Cultural & affinity), private to the student; matching events are recommended. Reasons the student chose (state, community) now show first, and ranking counts all reasons, not just the two on the card (PR \#8).  
 * **FEAT-010** Commons team role given to the shared team@commons-team.org login, rose.z@yale.edu and jake.boston@yale.edu (Dec 10, DB only).  
+* **FEAT-025** Hosts refer other hosts; invite names the referring organization (Dec 10).  
 * **FEAT-020** Students suggest hosts from the Organizations page; one invite email per contact through the invite-host function (sending needs FEAT-015); Review page list with manual fallbacks (PR \#12).  
 * **FEAT-021** Student accounts barred from becoming hosts, in the app and in the database (PR \#10).  
 * Shared student test account restored to a student after it was accidentally turned into a host (DB fix, no PR).  
@@ -187,6 +201,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 | Date | PR | Change |
 | :---- | :---- | :---- |
 | Dec 10 | — | Visual redesign (visual-design branch): theme layer in `theme/` (tokens, unified components, motion, faces, landing), loaded after `styles.css`. Signed-out visitors at `#/` see a landing page with student and host entry points. Onboarding, RSVP and next-step get success moments via `celebrate()`. Avatars use logo faces. A presentation enhancer adds onboarding step transitions, a two-column organization board with a sticky Back/Continue bar, collapsed long chip lists, grouped event tags, scroll reveal, smooth toggles, a Discover banner and an RSVP splash. `app.js` changes are 5 one-line hooks; `styles.css` is untouched. See DESIGN.md §08–§10. |
+| Dec 10 | this PR | Hosts can refer other hosts (workspace + Organizations page; invite names the referring org; Review page shows “Referred by”); presentation demo content; applied Jake's FEAT-024 and FIX-001 migrations to Supabase; migrations host\_referrals, demo\_presentation\_content |
 | Dec 10 | — | FIX-002: Filtered explicit stage mismatches before ranking “For you” or selecting “Worth a look”. “All events” keeps its existing filters. |
 | Dec 10 | — | FIX-001: Added read-only reviewer preview for Commons Demo College. Moderation remains available, and reviewer submissions are blocked in the app and migration. |
 | Dec 10 | — | FEAT-024: Added academic interests, expanded community choices, and a capped academic ranking bonus. Migration and catalog retagging are pending rollout. |
@@ -208,7 +223,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 * **Run locally:** from the repo root, run python3 \-m http.server and open http://localhost:8000. It talks to the live database, so anything you create locally is real data.  
 * **Deploys:** every push to main goes live within a minute. Use a branch and pull request for anything risky.  
 * **Database changes:** make them as migrations (Supabase SQL editor or the Supabase MCP apply\_migration) and list them in this doc. Every new table needs row-level security turned on and policies added, or the browser can't read it, or worse, anyone can write to it. Students can only update the profile columns that have a column-level grant (full\_name, school, stage, state, topics, first\_gen, need, following, communities); a new student-editable column needs grant update (col) on public.profiles to authenticated. The key in config.js is the public one; never put the service-role key in the repo.  
-* **Clearing sample data:** sample rows have demo \= true. Commons Demo College (id \= 'demo-host') is also marked demo but backs the test host login, so keep it: delete from public.orgs where demo and id \<\> 'demo-host'; removes the sample orgs and their events. The test student's profile is set to Connecticut, and the Connecticut aid-letter sample event (e8) shows off state matching, so keep or replace that example.  
+* **Clearing sample data:** sample rows have demo \= true. Commons Demo College (id \= 'demo-host') is also marked demo but backs the test host login, so keep it: delete from public.orgs where demo and id \<\> 'demo-host'; removes the sample orgs and their events. The Connecticut aid-letter sample event (e8) and the California/Nevada WACAC event show off state matching. Commons Demo College's events (dh1–dh4) are the presentation content; remove them with the SQL in **Presentation demo content**.  
 * **Times:** events are stored in UTC (starts\_at) and shown in each visitor's own time zone.  
 * **Privacy rule from the roadmap:** student identity choices (first-gen, need, communities) are optional and never shared with hosts. Don't add anything that exposes profiles to hosts; host stats stay as totals.  
 * **Grading checks** from the assignment: the core flow works without hand-holding, matches the MVP scope in the doc (or the Dec 21 submission explains changes), and graders can open it with a test login.

@@ -235,6 +235,9 @@ window.startCommons = function () {
 
   // ---------- chrome ----------
   const isReviewer = () => API.profile?.is_admin === true;
+  // Students suggest hosts; verified hosts refer other hosts (the invite names their org). Reviewers do neither.
+  const referrerOrg = () => (API.profile?.role === "host" && ORG.cal ? calById(ORG.cal) : null);
+  const canSuggestHost = () => !isReviewer() && (API.profile?.role !== "host" || referrerOrg()?.status === "verified");
   const REVIEWER_BLOCKED_HOST_ROUTES = new Set(["/host/create", "/host/verify", "/host/plan"]);
   const NAV = {
     student: [["#/discover", "compass", "Discover"], ["#/calendars", "grid", "Organizations"], ["#/my", "cal", "My Events"]],
@@ -631,7 +634,7 @@ ${esc(draft.text)}</textarea>
   // ---------- CALENDARS ----------
   function calendars() {
     const list = matchingOrganizations(CALENDARS.filter((c) => c.status === "verified"), S.orgSearch, S.orgType);
-    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${!isReviewer() && API.profile?.role !== "host" ? `<button class="btn" data-act="suggesthost">${ic("plus")}Suggest a host</button>` : ""}</div>
+    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${canSuggestHost() ? `<button class="btn" data-act="suggesthost">${ic("plus")}${referrerOrg() ? "Refer a host" : "Suggest a host"}</button>` : ""}</div>
     <div class="org-filters">${organizationFilterControls({ search: S.orgSearch, type: S.orgType, searchId: "orgSearch", filterKey: "orgType" })}${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
     <p class="results-meta" role="status">${list.length} organization${list.length===1?'':'s'}</p><div class="host-board">${list.map(c=>`<article class="host-card"><a href="#/calendar/${c.id}"><div class="org-cover">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div><div class="org-card-body"><div class="row between">${logo(c,44)}<span class="org-verified" title="${esc(c.verify)}">${badge('Verified','shield','success')}</span></div><p class="eyebrow">${esc(c.kind)}</p><h2>${esc(c.name)}</h2><p class="muted small">${esc(c.blurb)}</p><div class="host-counts"><span>${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} events</span>${ic('chevR')}</div></div></a><div class="org-card-footer"><button class="btn block ${S.following.has(c.id)?'':'primary'}" data-act="follow" data-v="${c.id}">${ic(S.following.has(c.id)?'check':'plus')}${S.following.has(c.id)?'Following':'Follow organization'}</button></div></article>`).join('')}</div>${!list.length?'<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p><button class="btn" data-act="clearorg">Reset filters</button></div>':''}`;
   }
@@ -718,7 +721,7 @@ ${esc(draft.text)}</textarea>
         <h1>${preview ? "Host preview" : "Good guidance starts here."}</h1>
         <p class="muted">${esc(cal.name)}${preview ? " · Read-only preview" : ""}</p>
       </div>
-      ${preview ? "" : `<a class="btn primary" href="#/host/create">${ic("plus")}${S.draft ? "Continue draft" : "Create event"}</a>`}
+      ${preview ? "" : `<div class="row">${canSuggestHost() ? `<button class="btn" data-act="suggesthost">${ic("plus")}Refer a host</button>` : ""}<a class="btn primary" href="#/host/create">${ic("plus")}${S.draft ? "Continue draft" : "Create event"}</a></div>`}
     </div>
     ${preview ? "" : `<div class="flow-strip"><span>${ic("check")} 1. Organization verified</span><span>2. Create an event with a next step</span><span>3. Commons reviews it</span><span>4. See who you reached</span></div>`}
     <div class="grid2"><div class="stack">
@@ -822,9 +825,10 @@ ${esc(draft.text)}</textarea>
     const tone = { queued: "warning", failed: "warning", sending: "neutral", emailed: "success", duplicate: "neutral", skipped: "neutral" };
     const open = L.filter(x => x.status === "queued" || x.status === "failed").length;
     const row = (x) => {
-      const mail = `mailto:${encodeURIComponent(x.contact_email)}?subject=${encodeURIComponent("A student suggested " + x.org_name + " for Commons")}&body=${encodeURIComponent(inviteText(x.org_name, x.contact_name))}`;
+      const referrer = x.referrer_role === "host" ? (calById(x.referrer_org)?.name || "A host on Commons") : null;
+      const mail = `mailto:${encodeURIComponent(x.contact_email)}?subject=${encodeURIComponent(inviteSubject(x.org_name, referrer))}&body=${encodeURIComponent(inviteText(x.org_name, x.contact_name, referrer))}`;
       const actions = x.status === "queued" || x.status === "failed" ? `<div class="row"><button class="btn sm primary" data-act="sgsend" data-v="${esc(x.id)}">Send invite</button><a class="btn sm" href="${esc(mail)}">Email it myself</a><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="emailed">Mark emailed</button><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="skipped">Skip</button></div>` : "";
-      return `<div class="card flat stack-s"><div class="row between"><b>${esc(x.org_name)}</b>${badge(x.status, x.status === "emailed" ? "check" : "clock", tone[x.status] || "neutral")}</div><span class="small muted">${x.contact_name ? esc(x.contact_name) + " · " : ""}${esc(x.contact_email)}${x.website ? " · " + esc(x.website) : ""} · ${new Date(x.created_at).toLocaleDateString()}${x.emailed_at ? " · emailed " + new Date(x.emailed_at).toLocaleDateString() : ""}</span>${x.note ? `<p class="small">“${esc(x.note)}”</p>` : ""}${x.error ? `<p class="small error-text">${esc(x.error)}</p>` : ""}${actions}</div>`;
+      return `<div class="card flat stack-s"><div class="row between"><b>${esc(x.org_name)}</b>${badge(x.status, x.status === "emailed" ? "check" : "clock", tone[x.status] || "neutral")}</div><span class="small muted">${referrer ? "Referred by " + esc(referrer) : "Student suggestion"} · ${x.contact_name ? esc(x.contact_name) + " · " : ""}${esc(x.contact_email)}${x.website ? " · " + esc(x.website) : ""} · ${new Date(x.created_at).toLocaleDateString()}${x.emailed_at ? " · emailed " + new Date(x.emailed_at).toLocaleDateString() : ""}</span>${x.note ? `<p class="small">“${esc(x.note)}”</p>` : ""}${x.error ? `<p class="small error-text">${esc(x.error)}</p>` : ""}${actions}</div>`;
     };
     return `<section class="card stack"><h2>Host suggestions · ${open} to invite</h2><p class="small muted">Suggested by students. Each contact gets one email at most; the student is never named.</p>${L.length ? L.map(row).join("") : '<p class="small muted">No suggestions yet.</p>'}</section>`;
   }
@@ -858,12 +862,14 @@ ${esc(draft.text)}</textarea>
   }
   // ---------- account + RSVP helpers ----------
   // ---------- SUGGEST A HOST ----------
-  function inviteText(org, contact) {
-    return `${contact ? "Hi " + contact + "," : "Hi there,"}\n\nA high school student using Commons suggested that ${org} host a live session for students there.\n\nCommons is a free, verified events feed that helps high-school juniors and seniors, especially first-generation and lower-income students, find college guidance. It's a pilot built by a team of Yale students.\n\nHosting is free: verify your organization with a work email, post a live Q&A, panel or info session, and point students to one clear next step.\n\nApply to host: ${location.origin}${location.pathname}#/host\n\nYou're getting this one email because a student suggested you. If you'd rather not hear from us, just reply and let us know.\n\nThe Commons team`;
+  const inviteSubject = (org, referrer) => referrer ? `${referrer} invited ${org} to host on Commons` : `A student suggested ${org} for Commons`;
+  function inviteText(org, contact, referrer) {
+    return `${contact ? "Hi " + contact + "," : "Hi there,"}\n\n${referrer ? referrer + ", which hosts sessions for students on Commons, recommended" : "A high school student using Commons suggested"} that ${org} host a live session for students there.\n\nCommons is a free, verified events feed that helps high-school juniors and seniors, especially first-generation and lower-income students, find college guidance. It's a pilot built by a team of Yale students.\n\nHosting is free: verify your organization with a work email, post a live Q&A, panel or info session, and point students to one clear next step.\n\nApply to host: ${location.origin}${location.pathname}#/host\n\nYou're getting this one email because ${referrer ? "another organization referred" : "a student suggested"} you. If you'd rather not hear from us, just reply and let us know.\n\nThe Commons team`;
   }
   function suggestModal() {
+    const ref = referrerOrg();
     const f = (id, label, attrs = "") => `<label class="field"><span>${label}</span><input class="input" id="${id}" ${attrs}></label>`;
-    modal(`<form class="stack" id="suggestForm" novalidate><div class="row between"><p class="eyebrow">SUGGEST A HOST</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>Who should host on Commons?</h2><p class="small muted">Know a college office, nonprofit, scholarship program or student group that should run sessions here? We'll email them once with a link to apply. We never share your name.</p>
+    modal(`<form class="stack" id="suggestForm" novalidate><div class="row between"><p class="eyebrow">${ref ? "REFER A HOST" : "SUGGEST A HOST"}</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>${ref ? "Refer another host" : "Who should host on Commons?"}</h2><p class="small muted">${ref ? `Know a college office, nonprofit, scholarship program or student group that should run sessions here? We'll email them once with a link to apply and mention that ${esc(ref.name)} referred them.` : "Know a college office, nonprofit, scholarship program or student group that should run sessions here? We'll email them once with a link to apply. We never share your name."}</p>
       ${f("sgOrg", "Organization name", 'maxlength="120" placeholder="e.g. Lincoln College Admissions" autocomplete="organization"')}
       ${f("sgName", "Contact name <span class=\"muted\">· optional</span>", 'maxlength="120" placeholder="Who should we address it to?"')}
       ${f("sgEmail", "Contact email", 'type="email" maxlength="254" placeholder="admissions@lincoln.edu"')}
@@ -871,7 +877,7 @@ ${esc(draft.text)}</textarea>
       <label class="field"><span>Why they'd be great <span class="muted">· optional, only the Commons team sees this</span></span><textarea class="input" id="sgNote" rows="2" maxlength="500"></textarea></label>
       <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="sgOk" style="flex:none;margin-top:2px"> <span>This is a public or work contact for the organization, and it's OK for Commons to email them once about hosting.</span></label>
       <p class="error-text" id="sgErr" role="alert"></p>
-      <div class="row"><button class="btn primary" type="submit" id="sgSend">Send suggestion</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`);
+      <div class="row"><button class="btn primary" type="submit" id="sgSend">${ref ? "Send referral" : "Send suggestion"}</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`);
     $("#sgOrg").focus();
   }
   async function sendSuggestion() {
@@ -887,7 +893,7 @@ ${esc(draft.text)}</textarea>
       const r = await API.suggestHost(fields);
       closeModal();
       toast(r.status === "duplicate" ? "Thanks! They've already been suggested, so we won't email them twice." : r.sent ? `Thanks! We emailed ${fields.org} an invite to host.` : `Thanks! We'll invite ${fields.org} to host.`);
-    } catch (e) { err.textContent = e.message || "Couldn't send. Try again."; btn.disabled = false; btn.textContent = "Send suggestion"; }
+    } catch (e) { err.textContent = e.message || "Couldn't send. Try again."; btn.disabled = false; btn.textContent = referrerOrg() ? "Send referral" : "Send suggestion"; }
   }
 
   function heardModal(id) {
@@ -991,7 +997,7 @@ ${esc(draft.text)}</textarea>
       case "signout": API.signOut().then(()=>location.replace(location.pathname)); break;
       case "review": { el.disabled=true; API.adminReview(el.dataset.k, v, el.dataset.d).then(()=>{ toast("Saved"); S.adminQ=null; rerender(); }).catch(err=>{ toast(err.message); el.disabled=false; }); break; }
       case "adminreload": S.adminQ=null; S.adminSugg=null; rerender(); break;
-      case "suggesthost": if (isReviewer()) break; if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
+      case "suggesthost": if (!canSuggestHost()) break; if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
       case "closemodal": closeModal(); break;
       case "sgsend": { el.disabled = true; API.sendInvite(v).then(r => { toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : "Not sent: " + (r.status || "unknown")); S.adminSugg = null; rerender(); }).catch(err => { toast("Couldn't send: " + err.message); el.disabled = false; }); break; }
       case "sgstatus": API.setSuggestionStatus(v, el.dataset.d).then(() => { S.adminSugg = null; rerender(); }).catch(err => toast("Couldn't update: " + err.message)); break;
