@@ -1,6 +1,6 @@
 /* Load data, then start the app. */
 window.studentTags = function (s) {
-  return [s.fg === "yes" && "fgli", s.fw === "yes" && "income", s.grade && s.grade !== "Other" && s.grade.toLowerCase(), s.state === "Connecticut" && "ct"].filter(Boolean);
+  return [s.fg === "yes" && "fgli", s.fw === "yes" && "income", s.grade && s.grade !== "Other" && s.grade.toLowerCase()].filter(Boolean);
 };
 (function () {
   const app = document.getElementById("app");
