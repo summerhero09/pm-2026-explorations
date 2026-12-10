@@ -131,11 +131,17 @@ window.startCommons = function () {
     orgType: "all", orgSearch: "", search: "", verifyMethod: "email", verifyStage: "start", pending: [], topic: "all", forYou: false, fmt: "all", src: "all", loc: "all", decisions: "all", identities: "all", interests: "all", stage: "all", etype: "all", host: "all", moreFilters: false, pickDay: null,
     calMonth: [2027, 2],
     
-    ob: { step: 1, grade: STUDENT.grade || "Junior", state: STUDENT.state || "", fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics), follow: new Set(STUDENT.following), communities: new Set(STUDENT.communities || []), orgSearch: "", orgType: "all" },
+    ob: {
+      step: 1, grade: STUDENT.grade || "Other", state: STUDENT.state || "",
+      fg: STUDENT.fg || null, fw: STUDENT.fw || null, topics: new Set(STUDENT.topics),
+      follow: new Set(STUDENT.following), communities: new Set(STUDENT.communities || []),
+      academicInterests: new Set(STUDENT.academicInterests || []), orgSearch: "", orgType: "all"
+    },
     hostStep: 1, hostError: "", orgConsent: false, orgApp: { name: "", domain: (API.user && API.user.email || "").split("@")[1] || "", website: "", type: "nonprofit", kind: "" },
     auth: { mode: "signup", role: "student", method: "email", error: "", busy: false, sent: false, f: {} },
     stats: {}, hostQs: {}, adminQ: null, myQs: [], questionDrafts: new Map(),
-    personalized: STUDENT.topics.length > 0 || !!STUDENT.grade, draft: null, orgPlan: "Free", uploads: {}, reminders: { day: true, hour: true, deadlines: true }
+    personalized: Boolean(STUDENT.topics.length || STUDENT.grade || STUDENT.communities?.length || STUDENT.academicInterests?.length),
+    draft: null, orgPlan: "Free", uploads: {}, reminders: { day: true, hour: true, deadlines: true }
   };
 
   // ---------- recommendation ----------
@@ -151,15 +157,19 @@ window.startCommons = function () {
     if (STUDENT.state && (e.regions || []).includes(STUDENT.state)) {
       reasons.push({ points: 3, text: `you're in ${STUDENT.state}` });
     }
-    if (identities.includes("lgbtq") && communities.includes("lgbtq")) {
-      reasons.push({ points: 3, text: "you asked for LGBTQ+ events" });
-    } else if (identities.includes("affinity") && communities.includes("affinity")) {
-      reasons.push({ points: 3, text: "you asked for cultural and affinity events" });
-    }
+    const community = Object.keys(STUDENT_COMMUNITIES)
+      .find((tag) => communities.includes(tag) && identities.includes(tag));
+    if (community) reasons.push({ points: 3, text: `you picked ${STUDENT_COMMUNITIES[community]} as an event preference` });
     if (STUDENT.topics.includes(e.topic)) {
       reasons.push({ points: 3, text: `you picked ${TOPICS[e.topic].short.toLowerCase()}` });
     }
     if (S.following.has(e.cal)) reasons.push({ points: 2, text: `you follow ${calById(e.cal).name}` });
+    const academic = Object.entries(STUDENT_ACADEMIC_INTERESTS).find(([key, { eventTags }]) =>
+      STUDENT.academicInterests?.includes(key) && eventTags.some((tag) => e.interests?.includes(tag)));
+    if (academic) {
+      const [key, { label }] = academic;
+      reasons.push({ points: 2, text: key === "undecided" ? "you want to explore majors" : `you picked ${label}` });
+    }
     const stage = matches.find((tag) => Object.hasOwn(STAGES, tag));
     if (stage) reasons.push({ points: 1, text: TAG_WHY[stage] });
     const firstGen = STUDENT.tags.includes("fgli");
@@ -190,6 +200,7 @@ window.startCommons = function () {
     const pastTopics = new Set(EVENTS.filter((event) =>
       S.registered.has(event.id) && event.status === "published" && endTime(event) <= now
     ).map((event) => event.topic));
+    // State and academic choices can satisfy the match gate without activating it by themselves.
     const requirePreferenceMatch = STUDENT.tags.length || STUDENT.topics.length || STUDENT.communities?.length || S.following.size;
     for (const event of events) {
       const reasons = preferenceReasons(event);
@@ -219,6 +230,8 @@ window.startCommons = function () {
   }
 
   // ---------- chrome ----------
+  const isReviewer = () => API.profile?.is_admin === true;
+  const REVIEWER_BLOCKED_HOST_ROUTES = new Set(["/host/create", "/host/verify", "/host/plan"]);
   const NAV = {
     student: [["#/discover", "compass", "Discover"], ["#/calendars", "grid", "Organizations"], ["#/my", "cal", "My Events"]],
     org: [["#/host", "home", "Dashboard"], ["#/host/create", "plus", "Create event"], ["#/host/verify", "shield", "Verification"], ["#/host/plan", "chart", "Plan & insights"]]
@@ -230,7 +243,11 @@ window.startCommons = function () {
   };
 
   function topbar(path) {
-    return `<header class="topbar"><div class="topbar-in"><a class="brand" href="#/discover"><img src="Logo.png?v=380x70" width="380" height="70" alt="Commons"></a><nav class="nav" aria-label="Main navigation">${NAV[S.role].map(([h,i,t]) => `<a href="${h}" title="${t}" aria-label="${t}" ${(path===h.slice(1)||(h==="#/discover"&&path==="/"))?'aria-current="page"':''} class="${(path===h.slice(1)||(h==="#/discover"&&path==="/"))?'on':''}">${ic(i)}<span>${t}</span></a>`).join('')}</nav>${API.profile&&API.profile.is_admin?`<a class="btn ghost sm" href="#/admin">${ic('check')} Review</a>`:''}<a class="btn ghost sm" href="${S.role==='org'?'#/discover':'#/host'}">${S.role==='org'?'Student view':'For hosts'}</a><a class="icon-btn" href="#/account" title="${API.user?'Your account':'Sign in'}" aria-label="${API.user?'Your account':'Sign in'}">${API.user?avatar(WHO[S.role],32):ic('user')}</a></div></header><div class="prototype-bar"><span class="prototype-label">Pilot · events from fictional sample organizations are marked “Sample”</span></div>`;
+    const reviewer = isReviewer();
+    const hostView = S.role === "org";
+    const navigation = reviewer && hostView ? NAV.org.slice(0, 1) : NAV[S.role];
+    const viewLabel = hostView ? "Student view" : reviewer ? "Host preview" : "For hosts";
+    return `<header class="topbar"><div class="topbar-in"><a class="brand" href="#/discover"><img src="Logo.png?v=380x70" width="380" height="70" alt="Commons"></a><nav class="nav" aria-label="Main navigation">${navigation.map(([h,i,t]) => `<a href="${h}" title="${t}" aria-label="${t}" ${(path===h.slice(1)||(h==="#/discover"&&path==="/"))?'aria-current="page"':''} class="${(path===h.slice(1)||(h==="#/discover"&&path==="/"))?'on':''}">${ic(i)}<span>${t}</span></a>`).join('')}</nav>${reviewer?`<a class="btn ghost sm" href="#/admin">${ic('check')} Review</a>`:''}<a class="btn ghost sm" href="${hostView?'#/discover':'#/host'}">${viewLabel}</a><a class="icon-btn" href="#/account" title="${API.user?'Your account':'Sign in'}" aria-label="${API.user?'Your account':'Sign in'}">${API.user?avatar(WHO[S.role],32):ic('user')}</a></div></header><div class="prototype-bar"><span class="prototype-label">Pilot · events from fictional sample organizations are marked “Sample”</span></div>`;
   }
 
   function logoMark() { return `<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 19V11a7 7 0 0 1 14 0v8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="11" r="2.4" fill="#fff"/></svg>`; }
@@ -243,13 +260,13 @@ window.startCommons = function () {
     [/^\/account$/, verification],
     [/^\/admin$/, adminPage],
     [/^\/discover$/, discover],
-    [/^\/event\/(\w+)$/, eventPage],
+    [/^\/event\/([\w-]+)$/, eventPage],
     [/^\/calendars$/, calendars],
-    [/^\/calendar\/(\w+)$/, calendarPage],
+    [/^\/calendar\/([\w-]+)$/, calendarPage],
     [/^\/my$/, myEvents],
     [/^\/host$/, hostDash],
     [/^\/host\/create$/, () => createEvent("org")],
-    [/^\/host\/event\/(\w+)$/, hostInsights],
+    [/^\/host\/event\/([\w-]+)$/, hostInsights],
     [/^\/host\/verify$/, orgVerify],
     [/^\/host\/plan$/, hostPlan]
   ];
@@ -258,9 +275,13 @@ window.startCommons = function () {
   function render() {
     const path = (location.hash || "#/").slice(1).split("?")[0] || "/";
     const forced = ROLE_OF(path); if (forced) S.role = forced;
-    else if (S.role !== "student" && !/^\/(event|calendar)\//.test(path) && path !== "/") S.role = "student";
+    else if (isReviewer() || (S.role !== "student" && !/^\/(event|calendar)\//.test(path) && path !== "/")) S.role = "student";
     let html = `<div class="empty">Page not found. <a class="link" href="${HOME[S.role]}">Go home</a></div>`;
-    for (const [re, fn] of routes) { const m = path.match(re); if (m) { html = fn(...m.slice(1)); break; } }
+    if (isReviewer() && REVIEWER_BLOCKED_HOST_ROUTES.has(path)) {
+      html = '<div class="empty"><h2>Host preview is read-only</h2><p>Use a separate host account to manage events and verification.</p><a class="link" href="#/host">Back to host preview</a></div>';
+    } else {
+      for (const [re, fn] of routes) { const m = path.match(re); if (m) { html = fn(...m.slice(1)); break; } }
+    }
     $("#app").innerHTML = topbar(path) + `<main>${html}</main>`;
     document.querySelectorAll(".icon-btn[title]").forEach(el=>el.dataset.tooltip=el.title);
     const info = $(".exploration-info");
@@ -327,7 +348,32 @@ window.startCommons = function () {
       ).join("");
       body=`<h1>Start where you are.</h1><p class="muted">A few choices to find the people and events that fit you.</p><div class="stack"><label class="field">Your application stage</label>${choice('grade','Junior','Junior · building my list','Explore colleges, costs, and stories from current students.')}${choice('grade','Senior','Senior · getting ready to apply','Find application help, financial aid guidance, and visits.')}${choice('grade','Other','Still exploring','Browse without choosing a stage.')}<label class="field">Location <span class="small muted">Optional</span><select class="input" data-bind="ob.state">${locationOptions}</select></label></div>`;
     }
-    if(o.step===2) body=`<h1>What would help you most?</h1><p class="muted">Pick any topics. You can change these later.</p><div class="onboarding-topics">${Object.entries(TOPICS).map(([key,t])=>`<button class="opt ${o.topics.has(key)?'on':''}" data-act="obtopic" data-v="${key}" aria-pressed="${o.topics.has(key)}"><span>${t.label}</span>${o.topics.has(key)?ic('check'):ic('plus')}</button>`).join('')}</div><section class="card stack"><h3>A little more context · optional</h3><p class="small muted">Used for recommendations, not shared with hosts individually. Leave these unanswered if you prefer.</p>${background('fg','First in your family to go to college?')}${background('fw','Interested in support for students with financial need?')}<fieldset class="background-choice"><legend>Communities you'd like events for</legend><div class="chips">${Object.entries(STUDENT_COMMUNITIES).map(([k,l])=>`<button class="chip ${o.communities.has(k)?'on':''}" aria-pressed="${o.communities.has(k)}" data-act="obcomm" data-v="${k}">${esc(l)}</button>`).join('')}</div><p class="small muted">Pick any or none. Only used to rank your feed, never shown to hosts.</p></fieldset></section>`;
+    if (o.step === 2) {
+      const now = new Date();
+      const availableCommunities = new Set(EVENTS
+        .filter((event) => event.status === "published" && endTime(event) > now)
+        .flatMap((event) => event.identities || []));
+      const communities = Object.entries(STUDENT_COMMUNITIES).filter(([key]) =>
+        key === "lgbtq" || key === "affinity" || o.communities.has(key) || availableCommunities.has(key));
+      const academic = Object.entries(STUDENT_ACADEMIC_INTERESTS).map(([key, { label }]) => [key, label]);
+      const chips = (options, selected, action) => options.map(([key, label]) =>
+        `<button type="button" class="chip ${selected.has(key) ? "on" : ""}" aria-pressed="${selected.has(key)}" data-act="${action}" data-v="${key}">${esc(label)}</button>`
+      ).join("");
+      body = `<h1>What would help you most?</h1><p class="muted">Pick any topics. You can change these later.</p>
+        <div class="onboarding-topics">${Object.entries(TOPICS).map(([key, t]) => `<button class="opt ${o.topics.has(key) ? "on" : ""}" data-act="obtopic" data-v="${key}" aria-pressed="${o.topics.has(key)}"><span>${t.label}</span>${o.topics.has(key) ? ic("check") : ic("plus")}</button>`).join("")}</div>
+        <section class="card stack">
+          <h3>A little more context · optional</h3><p class="small muted">These choices personalize your feed and stay private from hosts.</p>
+          ${background("fg", "First in your family to go to college?")}
+          ${background("fw", "Interested in support for students with financial need?")}
+          <fieldset class="background-choice"><legend>Communities you'd like events for</legend>
+            <div class="chips">${chips(communities, o.communities, "obcomm")}</div>
+          </fieldset>
+          <fieldset class="background-choice"><legend>Academic interests</legend>
+            <div class="chips">${chips(academic, o.academicInterests, "obacademic")}</div>
+            <p class="small muted">Pick subjects you want to explore, or choose “I'm not sure yet” for events about deciding what to study.</p>
+          </fieldset>
+        </section>`;
+    }
     if (o.step === 3) {
       const available = onboardingOrganizations();
       const list = matchingOrganizations(available, o.orgSearch, o.orgType);
@@ -397,8 +443,12 @@ window.startCommons = function () {
     const active = S.topic!=='all'||S.decisions!=='all'||S.identities!=='all'||S.interests!=='all'||extra||S.pickDay||S.search||S.forYou;
     const tagSelect = (cat) => select(cat, EVENT_TAGS[cat].label, [['all', EVENT_TAGS[cat].any], ...Object.entries(EVENT_TAGS[cat].options)]);
     const myState = US_STATES.includes(STUDENT.state) ? STUDENT.state : '';
+    const picks = [
+      ...STUDENT.topics.map((key) => TOPICS[key]?.short),
+      ...(STUDENT.academicInterests || []).map((key) => STUDENT_ACADEMIC_INTERESTS[key]?.label)
+    ].filter(Boolean).map(esc).join(" · ");
     return `<section class="feed-heading"><div><p class="eyebrow">YOUR NEXT CHAPTER</p><h1>A little guidance.<br>A world of possibility.</h1><p class="muted">Find your people, your answers, and your next step.</p></div><div class="heading-art" aria-hidden="true"><div></div><i></i><b>GROW, TOGETHER.</b></div></section>
-    <div class="personalization-bar"><span>${S.personalized?`${ic("spark")} Your picks: ${STUDENT.topics.map(t=>esc(TOPICS[t].short)).join(" · ") || "Explore all topics"}`:"A feed that starts with you."}</span><a class="text-link" href="#/onboarding">${S.personalized?"Edit preferences":"Personalize my feed"} ${ic("chevR")}</a></div>
+    <div class="personalization-bar"><span>${S.personalized ? `${ic("spark")} ${picks ? "Your picks: " + picks : "Your personalized feed"}` : "A feed that starts with you."}</span><a class="text-link" href="#/onboarding">${S.personalized?"Edit preferences":"Personalize my feed"} ${ic("chevR")}</a></div>
     <div class="grid2"><section><div class="feed-toolbar"><h2 class="feed-title">${S.forYou?'Events for you':'All events'}</h2><button class="icon-btn ${S.forYou?'selected':''}" data-act="foryou" aria-pressed="${S.forYou}" aria-label="Recommended for you" title="Recommended for you">${ic('spark')}</button></div>
     <div class="search-box">${ic('search')}<input id="feedSearch" aria-label="Search events or opportunities" placeholder="Search events, topics, or organizations" value="${esc(S.search)}"></div>
     <div class="filterbar">${select('topic','Topic',[['all','All topics'],...Object.entries(TOPICS).map(([k,t])=>[k,t.short])])+tagSelect('decisions')+tagSelect('identities')+tagSelect('interests')}<button class="btn ghost sm" data-act="morefilters" aria-expanded="${S.moreFilters}">${S.moreFilters?'Fewer filters':'More filters'}${extra?` (${extra})`:''}</button>${active?'<button class="btn ghost sm" data-act="clearf">Reset</button>':''}</div>
@@ -485,6 +535,7 @@ ${esc(draft.text)}</textarea>
   }
 
   async function submitQuestion(eventId, text) {
+    if (isReviewer()) return;
     const draft = S.questionDrafts.get(eventId);
     if (draft.sending) return;
     draft.text = text;
@@ -567,7 +618,7 @@ ${esc(draft.text)}</textarea>
         ${verifyBox}
         <div><h3>About this event</h3><div class="prose" style="margin-top:8px"><p>${esc(e.about)}</p></div></div>
         ${nextStepCard(e)}
-        ${!e.past && e.source !== "external" ? questionForm(id) : ""}
+        ${!isReviewer() && !e.past && e.source !== "external" ? questionForm(id) : ""}
         ${S.myQs.filter(q=>q.event_id===e.id).map(q=>`<div class="card"><p>${esc(q.body)}</p><span class="small muted">${q.status==="approved"?ic("check")+" Sent to the host":q.status==="rejected"?"Not shared · please keep personal details out":ic("clock")+" Awaiting review · only visible to you"}</span></div>`).join("")}
       </div></div>`;
   }
@@ -575,7 +626,7 @@ ${esc(draft.text)}</textarea>
   // ---------- CALENDARS ----------
   function calendars() {
     const list = matchingOrganizations(CALENDARS.filter((c) => c.status === "verified"), S.orgSearch, S.orgType);
-    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${!(API.profile && API.profile.role === "host") ? `<button class="btn" data-act="suggesthost">${ic("plus")}Suggest a host</button>` : ""}</div>
+    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${!isReviewer() && API.profile?.role !== "host" ? `<button class="btn" data-act="suggesthost">${ic("plus")}Suggest a host</button>` : ""}</div>
     <div class="org-filters">${organizationFilterControls({ search: S.orgSearch, type: S.orgType, searchId: "orgSearch", filterKey: "orgType" })}${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
     <p class="results-meta" role="status">${list.length} organization${list.length===1?'':'s'}</p><div class="host-board">${list.map(c=>`<article class="host-card"><a href="#/calendar/${c.id}"><div class="org-cover">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div><div class="org-card-body"><div class="row between">${logo(c,44)}<span class="org-verified" title="${esc(c.verify)}">${badge('Verified','shield','success')}</span></div><p class="eyebrow">${esc(c.kind)}</p><h2>${esc(c.name)}</h2><p class="muted small">${esc(c.blurb)}</p><div class="host-counts"><span>${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} events</span>${ic('chevR')}</div></div></a><div class="org-card-footer"><button class="btn block ${S.following.has(c.id)?'':'primary'}" data-act="follow" data-v="${c.id}">${ic(S.following.has(c.id)?'check':'plus')}${S.following.has(c.id)?'Following':'Follow organization'}</button></div></article>`).join('')}</div>${!list.length?'<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p><button class="btn" data-act="clearorg">Reset filters</button></div>':''}`;
   }
@@ -585,7 +636,7 @@ ${esc(draft.text)}</textarea>
     const [bg, fg, ac] = TONES[c.tone] || TONES.ink;
     const up = EVENTS.filter((e) => e.cal === id && !e.past && e.status === "published").sort((a, b) => evDate(a) - evDate(b));
     const past = EVENTS.filter((e) => e.cal === id && e.past && e.status === "published");
-    const own = S.role === "org" && id === ORG.cal && calById(id).status === "verified";
+    const own = !isReviewer() && S.role === "org" && id === ORG.cal && calById(id).status === "verified";
     return `<div class="partner-banner">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div>
       <div class="partner-identity"><div class="partner-avatar">${logo(c,72)}</div><div>${own ? `<a class="btn" href="#/host/create">${ic("plus")}Create event</a>` : S.role === "student" ? `<button class="btn ${S.following.has(id)?'':'primary'}" data-act="follow" data-v="${id}">${ic(S.following.has(id)?'check':'plus')}${S.following.has(id)?'Following':'Follow organization'}</button>` : ''}</div></div>
       <div class="grid2"><div class="stack" style="gap:20px"><div><h1>${esc(c.name)}</h1><p class="ink2" style="margin-top:6px">${esc(c.blurb)}</p><div class="row" style="margin-top:10px">${verifiedMark(c.verify)}<span class="small muted">· ${c.followers.toLocaleString()} followers</span></div></div>
@@ -611,7 +662,7 @@ ${esc(draft.text)}</textarea>
     if (API.user) {
       const p = API.profile || {};
       const status = p.verification === "verified" ? badge("Student status verified", "shield", "success") : p.verification === "rejected" ? badge("We couldn't verify this account", "flag", "warning") : badge("Verification in review", "clock", "warning");
-      const hostLine = p.role === "host" ? `<p class="muted">Host account${ORG.cal ? " · " + esc(calById(ORG.cal).name) : ""}</p><a class="btn" href="#/host">Go to host workspace</a>` : `<div>${status}</div><p class="small muted">${p.verification === "verified" ? "You're verified. RSVP and send questions to hosts." : "You can RSVP now. The Commons team confirms new student accounts by hand during the pilot, usually within a day."}</p><a class="btn" href="#/onboarding">Edit your preferences</a>`;
+      const hostLine = isReviewer() ? `<p class="muted">Commons Reviewer</p><a class="btn" href="#/admin">Open Review</a><a class="btn ghost" href="#/host">Open host preview</a>` : p.role === "host" ? `<p class="muted">Host account${ORG.cal ? " · " + esc(calById(ORG.cal).name) : ""}</p><a class="btn" href="#/host">Go to host workspace</a>` : `<div>${status}</div><p class="small muted">${p.verification === "verified" ? "You're verified. RSVP and send questions to hosts." : "You can RSVP now. The Commons team confirms new student accounts by hand during the pilot, usually within a day."}</p><a class="btn" href="#/onboarding">Edit your preferences</a>`;
       return `<div class="verification-page"><section class="verification-card stack"><div class="verification-icon">${ic("user")}</div><p class="eyebrow">YOUR ACCOUNT</p><h1>${esc(p.full_name || "Welcome")}</h1><p class="muted">${esc(API.user.email)}</p>${hostLine}${S.verifyAfter ? `<button class="btn primary block" data-act="verifyfinish">Continue to your event</button>` : ""}<button class="btn ghost" data-act="signout">Sign out</button></section></div>`;
     }
     const host = A.role === "host", signup = A.mode === "signup";
@@ -637,6 +688,9 @@ ${esc(draft.text)}</textarea>
 
   // ---------- ORG HOST: DASHBOARD ----------
   function hostPlanLabel() { return S.orgPlan==='Partner' ? 'Partner · annual · demo' : 'Community · free'; }
+  const previewOrganization = () => CALENDARS.find((c) => c.id === "demo-host" && c.demo && c.status === "verified");
+  const previewUnavailable = () => '<div class="empty"><h2>Host preview is unavailable</h2><p>The verified Commons Demo College is missing.</p><a class="link" href="#/discover">Back to student view</a></div>';
+
   function hostGate() {
     if (!API.user) { S.auth.role = "host"; return verification(); }
     if (API.profile && API.profile.role === "student") return studentCannotHost();
@@ -645,11 +699,33 @@ ${esc(draft.text)}</textarea>
     return null;
   }
   function hostDash() {
-    const gate = hostGate(); if (gate) return gate;
-    const cal=calById(ORG.cal), mine=EVENTS.filter(e=>e.cal===ORG.cal);
+    const preview = isReviewer();
+    const gate = preview ? null : hostGate();
+    if (gate) return gate;
+    const cal = preview ? previewOrganization() : calById(ORG.cal);
+    if (!cal) return previewUnavailable();
+    const mine = EVENTS.filter((e) => e.cal === cal.id);
     const state=e=>e.pending?['In review','clock','warning']:e.rejected?['Not approved','flag','warning']:e.past?['View reach','chart','neutral']:['Published','check','neutral'];
     const rows=list=>list.map(e=>`<a class="workspace-event" href="#/host/event/${e.id}"><span class="workspace-thumb">${evCover(e)}</span><div><h3>${esc(e.title)}</h3><p class="small muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ} · ${e.going} RSVPs</p></div>${badge(...state(e))}${ic('chevR')}</a>`).join('')||'<p class="muted">No events yet.</p>';
-    return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>Good guidance starts here.</h1><p class="muted">${esc(cal.name)}</p></div><a class="btn primary" href="#/host/create">${ic('plus')}${S.draft?'Continue draft':'Create event'}</a></div><div class="flow-strip"><span>${ic('check')} 1. Organization verified</span><span>2. Create an event with a next step</span><span>3. Commons reviews it</span><span>4. See who you reached</span></div><div class="grid2"><div class="stack"><section class="card stack"><div class="row between"><h2>Upcoming & in review</h2><span class="small muted">${mine.filter(e=>!e.past).length} event${mine.filter(e=>!e.past).length===1?'':'s'}</span></div>${rows(mine.filter(e=>!e.past))}</section><section class="card stack"><h2>Past events</h2>${rows(mine.filter(e=>e.past))}</section></div><aside class="stack"><section class="card stack"><div class="row between"><h3>Your organization</h3>${ic('shield')}</div>${badge('Organization verified','shield','success')}<p class="small muted">${esc(cal.verify)}. Every event is still reviewed before students see it.</p></section><section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Hosting and per-event reach are free.</p><a class="text-link" href="#/host/plan">Plan & insights ${ic('chevR')}</a></section><a class="text-link" href="#/calendar/${ORG.cal}">View public organization page ${ic('chevR')}</a></aside></div>`;
+    const upcoming = mine.filter((e) => !e.past);
+    return `<div class="page-head">
+      <div><p class="eyebrow">${preview ? "COMMONS REVIEWER" : "HOST WORKSPACE"}</p>
+        <h1>${preview ? "Host preview" : "Good guidance starts here."}</h1>
+        <p class="muted">${esc(cal.name)}${preview ? " · Read-only preview" : ""}</p>
+      </div>
+      ${preview ? "" : `<a class="btn primary" href="#/host/create">${ic("plus")}${S.draft ? "Continue draft" : "Create event"}</a>`}
+    </div>
+    ${preview ? "" : `<div class="flow-strip"><span>${ic("check")} 1. Organization verified</span><span>2. Create an event with a next step</span><span>3. Commons reviews it</span><span>4. See who you reached</span></div>`}
+    <div class="grid2"><div class="stack">
+      <section class="card stack"><div class="row between"><h2>Upcoming & in review</h2><span class="small muted">${upcoming.length} event${upcoming.length === 1 ? "" : "s"}</span></div>${rows(upcoming)}</section>
+      <section class="card stack"><h2>Past events</h2>${rows(mine.filter((e) => e.past))}</section>
+    </div><aside class="stack">
+      <section class="card stack"><div class="row between"><h3>${preview ? "Demo organization" : "Your organization"}</h3>${ic("shield")}</div>
+        ${badge("Organization verified", "shield", "success")}<p class="small muted">${esc(cal.verify)}. Every event is still reviewed before students see it.</p>
+      </section>
+      ${preview ? "" : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Hosting and per-event reach are free.</p><a class="text-link" href="#/host/plan">Plan & insights ${ic("chevR")}</a></section>`}
+      <a class="text-link" href="#/calendar/${cal.id}">View public organization page ${ic("chevR")}</a>
+    </aside></div>`;
   }
   function newDraft(mode) {
     return {mode,title:'Finding your essay story',type:'Workshop',topic:'apps',date:'2027-04-08',time:'18:00',mins:60,recorded:true,source:'hosted',url:'',joinUrl:'',about:'',sponsored:false,sponsor:'',cover:'library-group',audience:'Juniors and seniors',regions:[],decisions:[],identities:[],interests:[],resourceTitle:'',resourceKind:'Guidance program',resourceUrl:'',resourceAbout:'',resourceAction:'Learn more',policy:false};
@@ -685,6 +761,7 @@ ${esc(draft.text)}</textarea>
   function dateArr(s) { const [y, m, d] = (s || "2027-04-14").split("-").map(Number); return [y, m - 1, d]; }
 
   async function publish() {
+    if (isReviewer()) return;
     const D=S.draft;if(!D||S.publishing)return;
     D._step=3;const errors=hostDraftErrors(D);
     if(!D.policy)errors.push('Confirm the student-access guidelines.');
@@ -700,15 +777,19 @@ ${esc(draft.text)}</textarea>
 
   // ---------- ORG HOST: INSIGHTS ----------
   function hostInsights(id) {
-    const gate = hostGate(); if (gate) return gate;
-    const e=evById(id);if(!e||e.cal!==ORG.cal)return '<div class="empty">Event not found.</div>';
+    const preview = isReviewer();
+    const gate = preview ? null : hostGate();
+    if (gate) return gate;
+    const organization = preview ? previewOrganization()?.id : ORG.cal;
+    if (preview && !organization) return previewUnavailable();
+    const e=evById(id);if(!e||e.cal!==organization)return '<div class="empty">Event not found.</div>';
     if(!S.stats[id]) { S.stats[id]='loading'; Promise.all([API.eventStats(id),API.hostQuestions(id)]).then(([st,qs])=>{S.stats[id]=st||{};S.hostQs[id]=qs||[];rerender();}).catch(err=>{S.stats[id]={error:err.message};rerender();}); }
     const st=S.stats[id]==='loading'?null:S.stats[id], qs=S.hostQs[id]||[];
     const pct=(a,b)=>b?Math.round(a*100/b)+'%':'—';
-    const statusBlock = e.pending?`<section class="card stack"><h2>Submitted. We’ll take it from here.</h2><p class="muted">Hidden from students while Commons reviews the event, its next step, and any sponsor disclosure.</p><div class="status">${[['Submitted','Your event and next step are saved.'],['In review','Commons checks the student experience.'],['Published','Appears in the feed after approval.']].map(([t,d],i)=>`<div class="st ${i===0?'done':i===1?'now':''}"><span class="n">${i===0?ic('check'):''}</span><div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join('')}</div></section>`:e.rejected?`<section class="card"><h2>Not approved</h2><p class="muted">Commons couldn't publish this event. Check the guidelines and submit a new version.</p></section>`:'';
+    const statusBlock = preview ? "" : e.pending?`<section class="card stack"><h2>Submitted. We’ll take it from here.</h2><p class="muted">Hidden from students while Commons reviews the event, its next step, and any sponsor disclosure.</p><div class="status">${[['Submitted','Your event and next step are saved.'],['In review','Commons checks the student experience.'],['Published','Appears in the feed after approval.']].map(([t,d],i)=>`<div class="st ${i===0?'done':i===1?'now':''}"><span class="n">${i===0?ic('check'):''}</span><div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join('')}</div></section>`:e.rejected?`<section class="card"><h2>Not approved</h2><p class="muted">Commons couldn't publish this event. Check the guidelines and submit a new version.</p></section>`:'';
     const reach = !st?'<p class="muted">Loading…</p>':st.error?`<p class="host-error">${esc(st.error)}</p>`:`<div class="cols3">${[['RSVPs',e.demo?e.going:st.rsvps],['New to you',pct(st.new_to_host,st.answered_heard)],['Next-step clicks',st.next_step_clicks]].map(([t,n])=>`<div class="stat"><span class="label">${t}</span><b>${n}</b></div>`).join('')}</div><p class="small muted">“New to you” = students who answered “No” when asked at RSVP whether they had heard of your organization before (${st.answered_heard} answered). Totals only — never individual students.</p>`;
     const qList = `<section class="card stack"><h3>Questions sent ahead</h3>${qs.length?qs.map(q=>`<div class="card flat"><p>${esc(q.body)}</p><span class="xs muted">${q.status==='approved'?'Reviewed':'Awaiting Commons review'}</span></div>`).join(''):'<p class="small muted">No questions yet.</p>'}</section>`;
-    return `<a class="text-link" href="#/host">${ic('chevL')} Your events</a><div class="page-head"><div><p class="eyebrow">EVENT OVERVIEW</p><h1>${esc(e.title)}</h1><p class="muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ}</p></div>${badge(e.pending?'In review':e.rejected?'Not approved':e.past?'Completed':'Published',e.pending?'clock':'check',e.pending?'warning':'success')}</div><div class="grid2"><div class="stack">${statusBlock}<section class="card stack"><h2>Your event's reach</h2>${reach}${!e.pending?`<a class="text-link" href="#/event/${e.id}">View student event page ${ic('chevR')}</a>`:''}</section>${qList}</div><aside class="stack"><section class="card stack"><p class="eyebrow">NEXT STEP FOR STUDENTS</p>${e.nextStep?`<h3>${esc(e.nextStep.title)}</h3><p class="small host-url">${esc(e.nextStep.url)}</p>`:'<p class="small muted">None</p>'}</section><section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Per-event reach is free. Partner adds reporting across events.</p><a class="text-link" href="#/host/plan">View plan ${ic('chevR')}</a></section></aside></div>`;
+    return `<a class="text-link" href="#/host">${ic('chevL')} ${preview ? "Back to host preview" : "Your events"}</a><div class="page-head"><div><p class="eyebrow">${preview ? "HOST PREVIEW · READ-ONLY" : "EVENT OVERVIEW"}</p><h1>${esc(e.title)}</h1><p class="muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ}</p></div>${badge(e.pending?'In review':e.rejected?'Not approved':e.past?'Completed':'Published',e.pending?'clock':'check',e.pending?'warning':'success')}</div><div class="grid2"><div class="stack">${statusBlock}<section class="card stack"><h2>${preview ? "Event reach" : "Your event's reach"}</h2>${reach}${(preview ? e.status === "published" : !e.pending)?`<a class="text-link" href="#/event/${e.id}">View student event page ${ic('chevR')}</a>`:''}</section>${qList}</div><aside class="stack"><section class="card stack"><p class="eyebrow">NEXT STEP FOR STUDENTS</p>${e.nextStep?`<h3>${esc(e.nextStep.title)}</h3><p class="small host-url">${esc(e.nextStep.url)}</p>`:'<p class="small muted">None</p>'}</section>${preview ? "" : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Per-event reach is free. Partner adds reporting across events.</p><a class="text-link" href="#/host/plan">View plan ${ic('chevR')}</a></section>`}</aside></div>`;
   }
 
   // ---------- ADMIN (Commons team review) ----------
@@ -789,6 +870,7 @@ ${esc(draft.text)}</textarea>
     $("#sgOrg").focus();
   }
   async function sendSuggestion() {
+    if (isReviewer()) return;
     const v = (id) => ($("#" + id).value || "").trim(), err = $("#sgErr"), btn = $("#sgSend");
     const fields = { org: v("sgOrg"), name: v("sgName"), email: v("sgEmail"), website: v("sgSite"), note: v("sgNote") };
     err.textContent = "";
@@ -904,7 +986,7 @@ ${esc(draft.text)}</textarea>
       case "signout": API.signOut().then(()=>location.replace(location.pathname)); break;
       case "review": { el.disabled=true; API.adminReview(el.dataset.k, v, el.dataset.d).then(()=>{ toast("Saved"); S.adminQ=null; rerender(); }).catch(err=>{ toast(err.message); el.disabled=false; }); break; }
       case "adminreload": S.adminQ=null; S.adminSugg=null; rerender(); break;
-      case "suggesthost": if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
+      case "suggesthost": if (isReviewer()) break; if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
       case "closemodal": closeModal(); break;
       case "sgsend": { el.disabled = true; API.sendInvite(v).then(r => { toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : "Not sent: " + (r.status || "unknown")); S.adminSugg = null; rerender(); }).catch(err => { toast("Couldn't send: " + err.message); el.disabled = false; }); break; }
       case "sgstatus": API.setSuggestionStatus(v, el.dataset.d).then(() => { S.adminSugg = null; rerender(); }).catch(err => toast("Couldn't update: " + err.message)); break;
@@ -933,7 +1015,18 @@ ${esc(draft.text)}</textarea>
       case "ob": S.ob.step = +v; rerender(); break;
       case "obset": S.ob[el.dataset.k] = v; rerender(); break;
       case "obtog": stop(); S.ob[el.dataset.k] = !S.ob[el.dataset.k]; rerender(); break;
-      case "obcomm": if (STUDENT_COMMUNITIES[v]) { S.ob.communities.has(v) ? S.ob.communities.delete(v) : S.ob.communities.add(v); rerender(); } break;
+      case "obcomm": if (Object.hasOwn(STUDENT_COMMUNITIES, v)) { S.ob.communities.has(v) ? S.ob.communities.delete(v) : S.ob.communities.add(v); rerender(); } break;
+      case "obacademic": {
+        if (!Object.hasOwn(STUDENT_ACADEMIC_INTERESTS, v)) break;
+        const selected = S.ob.academicInterests;
+        if (!selected.delete(v)) {
+          if (v === "undecided") selected.clear();
+          else selected.delete("undecided");
+          selected.add(v);
+        }
+        rerender();
+        break;
+      }
       case "obtopic": S.ob.topics.has(v) ? S.ob.topics.delete(v) : S.ob.topics.add(v); rerender(); break;
       case "obfollow": S.ob.follow.has(v) ? S.ob.follow.delete(v) : S.ob.follow.add(v); rerender(); break;
       case "obclearorg": {
@@ -947,8 +1040,9 @@ ${esc(draft.text)}</textarea>
         break;
       }
       case "obdone": S.following = new Set(S.ob.follow); STUDENT.following=[...S.following]; STUDENT.topics = [...S.ob.topics]; STUDENT.grade = S.ob.grade; STUDENT.state=S.ob.state; STUDENT.fg=S.ob.fg; STUDENT.fw=S.ob.fw; STUDENT.communities=[...S.ob.communities];
+        STUDENT.academicInterests = [...S.ob.academicInterests];
         STUDENT.tags = studentTags(STUDENT);
-        if (API.user) API.saveProfile({ stage: S.ob.grade, state: S.ob.state || null, topics: [...S.ob.topics], first_gen: S.ob.fg || null, need: S.ob.fw || null, communities: [...S.ob.communities], following: [...S.ob.follow] }).catch(err=>toast("Couldn't save preferences: "+err.message));
+        if (API.user) API.saveProfile({ stage: S.ob.grade, state: S.ob.state || null, topics: [...S.ob.topics], first_gen: S.ob.fg || null, need: S.ob.fw || null, communities: [...S.ob.communities], academic_interests: STUDENT.academicInterests, following: [...S.ob.follow] }).catch(err=>toast("Couldn't save preferences: "+err.message));
         S.ob.orgSearch = "";
         S.ob.orgType = "all";
         S.personalized=true; S.forYou=true; S.search=''; S.topic='all'; S.fmt='all'; S.src='all'; S.loc='all'; S.decisions=S.identities=S.interests=S.stage=S.etype=S.host='all'; S.pickDay=null; S.ob.step=1; go("#/discover"); break;
@@ -963,7 +1057,7 @@ ${esc(draft.text)}</textarea>
       case "publish": publish(); break;
       case "upgrade": go('#/host/plan');break;
       case "orgconsent": S.orgConsent=!S.orgConsent;break;
-      case "orgv": { S.hostError=''; const a=S.orgApp; if(!a.name.trim()||!a.domain.trim()||!S.orgConsent){ S.hostError='Add your organization name and email domain, and confirm the guidelines.'; rerender(); break; } const kind={university:'College admissions or aid office',network:'Campus group or cultural center',nonprofit:'College-access nonprofit',foundation:'Scholarship program',community:'Community program'}[a.type]; API.applyOrg({name:a.name.trim(),domain:a.domain.trim(),website:a.website.trim(),kind,type:a.type}).then(o=>{ CALENDARS.push(API.mapOrg(o)); ORG.cal=o.id; API.profile.org_id=o.id; API.profile.role='host'; rerender(); }).catch(err=>{ S.hostError=err.message; rerender(); }); break; }
+      case "orgv": { if (isReviewer()) break; S.hostError=''; const a=S.orgApp; if(!a.name.trim()||!a.domain.trim()||!S.orgConsent){ S.hostError='Add your organization name and email domain, and confirm the guidelines.'; rerender(); break; } const kind={university:'College admissions or aid office',network:'Campus group or cultural center',nonprofit:'College-access nonprofit',foundation:'Scholarship program',community:'Community program'}[a.type]; API.applyOrg({name:a.name.trim(),domain:a.domain.trim(),website:a.website.trim(),kind,type:a.type}).then(o=>{ CALENDARS.push(API.mapOrg(o)); ORG.cal=o.id; API.profile.org_id=o.id; API.profile.role='host'; rerender(); }).catch(err=>{ S.hostError=err.message; rerender(); }); break; }
     }
   });
 

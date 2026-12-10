@@ -9,6 +9,22 @@ window.TOPICS = {
 
 window.EVENT_TYPES = ["Panel", "AMA", "Workshop", "Info session", "Q&A"];
 
+// Community preferences are optional and private. Background questions cover first-gen and financial need.
+window.STUDENT_COMMUNITIES = {
+  lgbtq: "LGBTQ+",
+  affinity: "Cultural & affinity",
+  disability: "Disability & accessibility",
+  rural: "Rural & small-town students",
+  transfer: "Transfer & community college"
+};
+
+window.STUDENT_ACADEMIC_INTERESTS = {
+  stem: { label: "STEM", eventTags: ["stem", "engineering"] },
+  "arts-humanities": { label: "Arts & humanities", eventTags: ["arts", "humanities"] },
+  law: { label: "Law", eventTags: ["law"] },
+  undecided: { label: "I'm not sure yet", eventTags: ["explore-majors"] }
+};
+
 /* Event tags: the roadmap's six categories. Stage = events.audience, format = events.event_type,
    host type comes from the host organization; the other three are tag lists on each event.
    Keys must match the check constraints on public.events. */
@@ -16,13 +32,10 @@ window.EVENT_TAGS = {
   decisions:  { label: "Decision",  any: "Any decision",  hint: "What decision does this help students make?",
     options: { list: "Building a list", aid: "Cost & aid", edrd: "ED vs. RD", essays: "Essays" } },
   identities: { label: "Community", any: "Any community", hint: "Leave empty if the event is for all students.",
-    options: { firstgen: "First-gen", fgli: "FGLI", lgbtq: "LGBTQ+", affinity: "Cultural & affinity" } },
-  interests:  { label: "Interest",  any: "Any interest",  hint: "Leave empty if the event is not about a field of study.",
-    options: { stem: "STEM", engineering: "Engineering", humanities: "Humanities", arts: "Arts" } }
+    options: { firstgen: "First-gen", fgli: "FGLI", ...window.STUDENT_COMMUNITIES } },
+  interests:  { label: "Interest",  any: "Any interest",  hint: "Tag subjects the event covers or use Exploring majors for students deciding what to study.",
+    options: { stem: "STEM", engineering: "Engineering", humanities: "Humanities", arts: "Arts", law: "Law", "explore-majors": "Exploring majors" } }
 };
-
-// Community tags a student can choose in onboarding (optional, private; first-gen and FGLI come from the background questions).
-window.STUDENT_COMMUNITIES = { lgbtq: "LGBTQ+", affinity: "Cultural & affinity" };
 
 window.STAGES = { junior: "Juniors", senior: "Seniors" };
 

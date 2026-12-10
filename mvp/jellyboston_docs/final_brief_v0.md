@@ -2,9 +2,11 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 10, 2026 (after PR \#15).
+Last updated: Dec 10, 2026 (FEAT-023, FIX-001, and FEAT-024).
 
 **Status in one line:** the core student and host flows, event tags, location matching, student community choices and host suggestions all work end to end on the live database with sample data. Before the Dec 11 demo we still need real events (Jake's scraper), and a quick click-through of the live site. See **Open decisions** and the **Priority List** below.
+
+**Rollout status:** FEAT-023 is in main. FIX-001 and FEAT-024 passed local workflow checks. Their migrations still need PostgreSQL verification and application before frontend deployment. Catalog retagging is a separate batch for review.
 
 ## Links and access
 
@@ -30,6 +32,8 @@ Sign in from the person icon at the top right of the live site. These are demo a
 | Commons team (Review page) | team@commons-team.org | 123456789 | Approves organizations, events, students and questions at \#/admin |
 
 **Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
+
+After FIX-001 deploys, sign in with the Commons team account to switch between **Student view** and the read-only **Host preview** for Commons Demo College. Use the student and host demo accounts to test submissions. [Reviewer setup and access](../../sdlc/fix-001.md#developer-guide)
 
 The shared team@commons-team.org login (for graders and the team), Rose (rose.z@yale.edu) and Jake (jake.boston@yale.edu) have the Commons team role, given Dec 10. It can approve organizations, events, students and questions and send host invites, so change its password after grading. To give it to another account, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
 
@@ -71,6 +75,8 @@ Edge function **invite-host** (code in supabase/functions/invite-host/, deployed
 
 Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions.
 
+Pending rollout: `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
+
 ### Event tags (roadmap Theme 2, Project 2)
 
 Every event can be tagged in the roadmap's six categories. The three tag lists use short keys; the database **rejects any other value**, so the scraper must use exactly these.
@@ -96,8 +102,10 @@ Both sides of the core flow work end to end against the live database. All 8 org
 
 * Browse without an account; sign up with a school email, or a counselor's email if the student has no school address. Student status is confirmed by hand on the Review page.  
 * Onboarding (3 skippable steps): application stage, state (all 50), topics, optional first-gen and financial-need questions, optional community choices (LGBTQ+, Cultural & affinity; private, never shown to hosts), organizations to follow. Saved to the profile.  
+* FEAT-023 adds organization search and a type dropdown in step 3. Follows stay selected when filters hide those organizations.
 * Feed filters: keyword search (also matches tag names); Topic, Decision, Community, Interest up front; under “More filters”: Grade, Format, Recording, Host type, Where it is hosted (on Commons vs external), State; click a calendar day.  
 * “For you” weights topic, community, and state matches above host follows, application stage, and background. A topic from an ended event the student RSVP’d to adds up to one ranking point. Cards show up to two reasons. “Worth a look” can surface two additional events that pass the active filters and link a chosen topic to an event decision tag.
+* After FEAT-024 rolls out, step 2 offers private academic preferences and shows new community choices when upcoming events support them. An academic match adds up to 2 points and can qualify an event for **For you**. Students who share only academic interests or state can browse the full filtered list, with matches ranked higher.
 * Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
 * RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.  
 * Suggest a host: on the Organizations page (\#/calendars), signed-in students can click “Suggest a host” and enter the organization, contact name and email, website and an optional note, and confirm it's OK to email them once. The contact gets one invite email with a link to the host sign-up (\#/host). The email never names the student, and each address is emailed at most once.  
@@ -113,6 +121,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 **Commons team**
 
 * Review page (\#/admin): approve or reject pending organizations, events, students and questions. A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
+* After FIX-001 rolls out, **Host preview** lets Commons reviewers browse the demo host dashboard and event details. Reviewer accounts retain moderation access. Host creation, organization applications, student host suggestions, and advance questions are blocked for reviewers.
 
 ## Open decisions (team)
 
@@ -131,26 +140,7 @@ P3: top priority
 * **FEAT-022 [done]** Past events (implemented). Retain ended online events on organization pages under “Past events” and show each event’s recording status.
 * **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys: personalize the feed as the test student (state, community choices), try the new filters, suggest a host from the Organizations page, create an event with tags as the test host, and approve it from the Review page.  
 * **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
-* **FEAT-023** Based off of user feedback, add a search bar and filter dropdown to the third onboarding stage (student chooses organizations to follow). Model it after the same search bar and dropdown filter components in the 'Organizations' tab: "Search organizations or programs" search bar and "All organizations types" dropdown. Fit to be consistent with the onboarding modal styling.
-* **FIX-001** I observed the following bug when I performed this workflow:
-```md
-<workflow>
-Context: exploring the commons review account with the credentials  student@commons-demo.org and password 123456789.
-1. Sign in with the commons review account
-2. Click on `For hosts` to switch to the Student View. 
-3. Bug: Modal pops up saying that the Commons review account is a student account and cannot access the host workspace. 
-<error_message>
-HOST WORKSPACE
-This is a student account.
-Student accounts can't host events or verify an organization. To host, sign out and create a separate host account with your work email.
-</error_message>
-
-Solution: 
-* Determine if there is a third category type in the Supabase for review accounts. If not, create a new account type called 'Commons' and assign our student demo account with it
-* Commons should essentially copy the viewing permissions of the host. As a Commons Reviewer, we should be able to toggle between Student and Host view. We add a Commons account type however to decouple reviewing from host.
-</workflow>
-```
-* **FEAT-024** For this feature, please work off the following prompt and context. Based off of user feedback, we were given a feature suggestion for stage 2 of the onboarding process in the "A little more context · optional" section. Right now, under the "Communities you'd like events for" section, there is only 'LGBTQ+' and 'Cultural & affinity' which is quite sparse. Recommend more categories for the developer to explore, but do not implement yet. It was also suggested to add an 'Academic interests' header to obtain the students' academic interests. Options could be, for example: 'STEM', 'Arts and humanities', 'Law', 'I'm not sure yet'. Even 'I'm not sure yet' is helpful as it can be used as a tag for events that are focused on students that want to help them find their major down the line. Again, recommend an implementation for this be do not act before the developer gives approval. In the implementation plan, please closely detail the downstream effects of adding these new datapoints for the user. Specifically, what would we need to update with our weights, how would it affect the ranking algoruthm, etc.? What are design decisions that need to be made as these new tags may impact ranking? Do we need to retag some events moving forward? 
+* **FEAT-024 / FIX-001 rollout** Verify both migrations in a test database, apply them before deploying the frontend, then walk through academic preferences and reviewer access. Prepare a separate event and host retagging batch for review with exact before-and-after values and a rollback script. [FEAT-024 plan](../../sdlc/feat-024-onboarding-interests.md#retagging-runbook)
 
 P2: medium priority
 
@@ -177,6 +167,9 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 ## Done
 
+* **FEAT-023** Organization search and type filters in onboarding step 3, with follow selections preserved across filter changes.
+* **FIX-001** Read-only Commons reviewer host preview and submission restrictions. App and migration are ready for database verification and rollout.
+* **FEAT-024** Academic interests, additional community choices, and capped academic matching. App and migration are ready for database verification and rollout. Retagging awaits separate batch review.
 * **FEAT-005** Weighted recommendations, a capped past-RSVP topic bonus, and up to two “Worth a look” events with tag-based explanations.
 * **FEAT-002** Event tags in the roadmap's 6 categories: tag fields on the host form, feed filters for every category, tags on event pages, all sample events tagged, plus 4 new sample events so every filter value has a match (PR \#7).  
 * **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
@@ -191,6 +184,9 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 10 | — | FIX-001: Added read-only reviewer preview for Commons Demo College. Moderation remains available, and reviewer submissions are blocked in the app and migration. |
+| Dec 10 | — | FEAT-024: Added academic interests, expanded community choices, and a capped academic ranking bonus. Migration and catalog retagging are pending rollout. |
+| Dec 10 | — | FEAT-023: Added search and type filters to onboarding step 3. Filter changes preserve follow selections. |
 | Dec 10 | — | FEAT-005: Weighted the “For you” feed, added a capped past-RSVP topic bonus, and added “Worth a look” cards with tag-based explanations. Generated copy is post-MVP. |
 | Dec 10 | — | FEAT-001: Imported the first 11 reviewed organizers and 11 external events into FigmaChi with migration `20261210050409_feat001_real_catalog`. An exact-batch unpublish script is in `supabase/rollbacks/`. |
 | Dec 9 | \#12 | Students can suggest hosts (Organizations page pop-up); invite-host email function; Review page list; migration host\_suggestions |
