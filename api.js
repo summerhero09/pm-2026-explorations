@@ -140,6 +140,27 @@
       const { data: sent } = await sb.functions.invoke("invite-host", { body: { id: row.id } });
       return { ...row, ...(sent || {}) };
     },
+    // Partner plan: private per-org plan row, the request, and the cross-event report.
+    async orgPlan(orgId) {
+      const { data, error } = await sb.from("org_plans").select("*").eq("org_id", orgId).maybeSingle();
+      if (error) throw error;
+      return data || { org_id: orgId, plan: "community" };
+    },
+    async requestPartner(note) {
+      const { data, error } = await sb.rpc("request_partner_plan", { p_note: note || "" });
+      if (error) throw error;
+      return data;
+    },
+    async partnerReport(orgId) {
+      const { data, error } = await sb.rpc("partner_report", { p_org: orgId });
+      if (error) throw error;
+      return data;
+    },
+    async adminSetPlan(orgId, plan) {
+      const { data, error } = await sb.rpc("admin_set_plan", { p_org: orgId, p_plan: plan });
+      if (error) throw error;
+      return data;
+    },
     async hostSuggestions() {
       const { data, error } = await sb.from("host_suggestions").select("*").order("created_at", { ascending: false }).limit(100);
       if (error) throw error;

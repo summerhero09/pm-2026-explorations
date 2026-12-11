@@ -1,0 +1,4 @@
+-- Fix: partner_report's access check returned NULL (not FALSE) for accounts without an org,
+-- because p_org = my_org() is NULL when my_org() is NULL, and `if not NULL` doesn't raise.
+-- The full corrected function is in 20261211020000_partner_plan.sql (coalesce(..., false)).
+-- Applied to FigmaChi on Dec 10 as migration partner_report_access_fix.

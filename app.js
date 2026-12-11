@@ -39,6 +39,7 @@ window.startCommons = function () {
   const ICONS = {
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/>',
@@ -142,7 +143,7 @@ window.startCommons = function () {
     auth: { mode: "signup", role: "student", method: "email", error: "", busy: false, sent: false, f: {} },
     stats: {}, hostQs: {}, adminQ: null, myQs: [], questionDrafts: new Map(),
     personalized: Boolean(STUDENT.topics.length || STUDENT.grade || STUDENT.communities?.length || STUDENT.academicInterests?.length),
-    draft: null, orgPlan: "Free", uploads: {}, reminders: { day: true, hour: true, deadlines: true }
+    draft: null, plan: null, report: null, partnerNote: "", uploads: {}, reminders: { day: true, hour: true, deadlines: true }
   };
 
   // ---------- recommendation ----------
@@ -275,7 +276,8 @@ window.startCommons = function () {
     [/^\/host\/create$/, () => createEvent("org")],
     [/^\/host\/event\/([\w-]+)$/, hostInsights],
     [/^\/host\/verify$/, orgVerify],
-    [/^\/host\/plan$/, hostPlan]
+    [/^\/host\/plan$/, hostPlan],
+    [/^\/host\/report$/, hostReport]
   ];
   const ROLE_OF = (p) => p.startsWith("/host") ? "org" : null;
 
@@ -695,7 +697,20 @@ ${esc(draft.text)}</textarea>
   }
 
   // ---------- ORG HOST: DASHBOARD ----------
-  function hostPlanLabel() { return S.orgPlan==='Partner' ? 'Partner · annual · demo' : 'Community · free'; }
+  // ---------- PARTNER PLAN ----------
+  // Plan status lives in org_plans (private to the org and the Commons team), never on student-facing pages.
+  const PARTNER_PRICE = "$2,000 / year";
+  function planFor(orgId) {
+    if (!orgId) return null;
+    if (!S.plan || S.plan.org_id !== orgId) {
+      if (S.plan?.loading !== orgId) { S.plan = { org_id: orgId, loading: orgId }; API.orgPlan(orgId).then((p) => { S.plan = p; rerender(); }).catch((err) => { S.plan = { org_id: orgId, plan: "community", error: err.message }; rerender(); }); }
+      return null;
+    }
+    return S.plan.loading ? null : S.plan;
+  }
+  const isPartner = (p) => p && p.plan === "partner" && (!p.active_until || p.active_until >= new Date().toISOString().slice(0, 10));
+  const fmtDate = (d) => new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  function hostPlanLabel() { const p = planFor(ORG.cal); return isPartner(p) ? "Partner · annual" : "Community · free"; }
   const previewOrganization = () => CALENDARS.find((c) => c.id === "demo-host" && c.demo && c.status === "verified");
   const previewUnavailable = () => '<div class="empty"><h2>Host preview is unavailable</h2><p>The verified Commons Demo College is missing.</p><a class="link" href="#/discover">Back to student view</a></div>';
 
@@ -732,7 +747,7 @@ ${esc(draft.text)}</textarea>
       <section class="card stack"><div class="row between"><h3>${preview ? "Demo organization" : "Your organization"}</h3>${ic("shield")}</div>
         ${badge("Organization verified", "shield", "success")}<p class="small muted">${esc(cal.verify)}. Every event is still reviewed before students see it.</p>
       </section>
-      ${preview ? "" : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Hosting and per-event reach are free.</p><a class="text-link" href="#/host/plan">Plan & insights ${ic("chevR")}</a></section>`}
+      ${preview ? `<section class="card stack"><p class="eyebrow">PARTNER REPORT</p><p class="small muted">Commons Demo College is on the Partner plan.</p><a class="text-link" href="#/host/report">Open Partner report ${ic("chevR")}</a></section>` : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3>${isPartner(planFor(ORG.cal)) ? `<p class="small muted">Cross-event reporting is on.</p><a class="text-link" href="#/host/report">Open Partner report ${ic("chevR")}</a>` : `<p class="small muted">Hosting and per-event reach are free.</p>`}<a class="text-link" href="#/host/plan">Plan & insights ${ic("chevR")}</a></section>`}
       <a class="text-link" href="#/calendar/${cal.id}">View public organization page ${ic("chevR")}</a>
     </aside></div>`;
   }
@@ -796,7 +811,7 @@ ${esc(draft.text)}</textarea>
     const st=S.stats[id]==='loading'?null:S.stats[id], qs=S.hostQs[id]||[];
     const pct=(a,b)=>b?Math.round(a*100/b)+'%':'—';
     const statusBlock = preview ? "" : e.pending?`<section class="card stack"><h2>Submitted. We’ll take it from here.</h2><p class="muted">Hidden from students while Commons reviews the event, its next step, and any sponsor disclosure.</p><div class="status">${[['Submitted','Your event and next step are saved.'],['In review','Commons checks the student experience.'],['Published','Appears in the feed after approval.']].map(([t,d],i)=>`<div class="st ${i===0?'done':i===1?'now':''}"><span class="n">${i===0?ic('check'):''}</span><div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join('')}</div></section>`:e.rejected?`<section class="card"><h2>Not approved</h2><p class="muted">Commons couldn't publish this event. Check the guidelines and submit a new version.</p></section>`:'';
-    const reach = !st?'<p class="muted">Loading…</p>':st.error?`<p class="host-error">${esc(st.error)}</p>`:`<div class="cols3">${[['RSVPs',e.demo?e.going:st.rsvps],['New to you',pct(st.new_to_host,st.answered_heard)],['Next-step clicks',st.next_step_clicks]].map(([t,n])=>`<div class="stat"><span class="label">${t}</span><b>${n}</b></div>`).join('')}</div><p class="small muted">“New to you” = students who answered “No” when asked at RSVP whether they had heard of your organization before (${st.answered_heard} answered). Totals only — never individual students.</p>`;
+    const reach = !st?'<p class="muted">Loading…</p>':st.error?`<p class="host-error">${esc(st.error)}</p>`:`<div class="cols3">${[['RSVPs',e.demo?e.going:st.rsvps],['New to you',pct(st.new_to_host,st.answered_heard)],['Next-step clicks',st.next_step_clicks]].map(([t,n])=>`<div class="stat"><span class="label">${t}</span><b>${n}</b></div>`).join('')}</div><p class="small muted">“New to you” = students who answered “No” when asked at RSVP whether they had heard of your organization before (${st.answered_heard} answered). Totals only — never individual students.</p>${preview || isPartner(planFor(ORG.cal)) ? `<a class="text-link" href="#/host/report">Compare all your events in the Partner report ${ic("chevR")}</a>` : `<a class="text-link" href="#/host/plan">Compare across events with the Partner plan ${ic("chevR")}</a>`}`;
     const qList = `<section class="card stack"><h3>Questions sent ahead</h3>${qs.length?qs.map(q=>`<div class="card flat"><p>${esc(q.body)}</p><span class="xs muted">${q.status==='approved'?'Reviewed':'Awaiting Commons review'}</span></div>`).join(''):'<p class="small muted">No questions yet.</p>'}</section>`;
     return `<a class="text-link" href="#/host">${ic('chevL')} ${preview ? "Back to host preview" : "Your events"}</a><div class="page-head"><div><p class="eyebrow">${preview ? "HOST PREVIEW · READ-ONLY" : "EVENT OVERVIEW"}</p><h1>${esc(e.title)}</h1><p class="muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ}</p></div>${badge(e.pending?'In review':e.rejected?'Not approved':e.past?'Completed':'Published',e.pending?'clock':'check',e.pending?'warning':'success')}</div><div class="grid2"><div class="stack">${statusBlock}<section class="card stack"><h2>${preview ? "Event reach" : "Your event's reach"}</h2>${reach}${(preview ? e.status === "published" : !e.pending)?`<a class="text-link" href="#/event/${e.id}">View student event page ${ic('chevR')}</a>`:''}</section>${qList}</div><aside class="stack"><section class="card stack"><p class="eyebrow">NEXT STEP FOR STUDENTS</p>${e.nextStep?`<h3>${esc(e.nextStep.title)}</h3><p class="small host-url">${esc(e.nextStep.url)}</p>`:'<p class="small muted">None</p>'}</section>${preview ? "" : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Per-event reach is free. Partner adds reporting across events.</p><a class="text-link" href="#/host/plan">View plan ${ic('chevR')}</a></section>`}</aside></div>`;
   }
@@ -814,6 +829,7 @@ ${esc(draft.text)}</textarea>
       ${sec('Organizations', Q.orgs, o => `<div class="card flat stack-s"><b>${esc(o.name)}</b><span class="small muted">${esc(o.kind || '')} · domain ${esc(o.domain)} · applied as ${esc(o.email || '')}${o.website ? ' · ' + esc(o.website) : ''}</span>${btns('org', o.id, 'verified', 'rejected')}</div>`)}
       ${sec('Events', Q.events, e => `<div class="card flat stack-s"><b>${esc(e.title)}</b><span class="small muted">${esc(e.org)} · ${new Date(e.starts_at).toLocaleString()} · next step ${esc(e.next_step_url || 'none')}${e.sponsored ? ' · sponsored by ' + esc(e.sponsor) : ''}</span>${btns('event', e.id, 'published', 'rejected')}</div>`)}
       ${sec('Students', Q.students, s => `<div class="card flat stack-s"><b>${esc(s.name || s.email)}</b><span class="small muted">${esc(s.email)}${s.school ? ' · ' + esc(s.school) : ''}${s.method ? ' · ' + esc(s.method) : ''}</span>${btns('student', s.id, 'verified', 'rejected')}</div>`)}
+      ${sec('Partner plan requests', Q.plans || [], r => `<div class="card flat stack-s"><div class="row between"><b>${esc(r.org)}</b><span class="xs muted">${esc(new Date(r.requested_at).toLocaleDateString())}</span></div><span class="small muted">${esc(r.kind || r.type || "")} · ${PARTNER_PRICE} · invoice outside the app</span>${r.note ? `<p class="small">“${esc(r.note)}”</p>` : ""}<div class="row"><button class="btn sm primary" data-act="setplan" data-v="${esc(r.org_id)}" data-d="partner">Activate for 1 year</button><button class="btn sm ghost" data-act="setplan" data-v="${esc(r.org_id)}" data-d="community">Decline</button></div></div>`)}
       ${sec('Questions', Q.questions, q => `<div class="card flat stack-s"><p>${esc(q.body)}</p><span class="small muted">${esc(q.event)}</span>${btns('question', q.id, 'approved', 'rejected')}</div>`)}
       ${suggestionsSection()}
     </div>`;
@@ -834,8 +850,82 @@ ${esc(draft.text)}</textarea>
     return `<section class="card stack"><h2>Host suggestions · ${open} to invite</h2><p class="small muted">Suggested by students. Each contact gets one email at most; the student is never named.</p>${L.length ? L.map(row).join("") : '<p class="small muted">No suggestions yet.</p>'}</section>`;
   }
   function hostPlan() {
-    return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>A plan for your organization.</h1><p class="muted">Host freely. Pay for deeper reporting when you need it.</p></div><span class="pill outline">${hostPlanLabel()}</span></div><div class="cols2"><section class="card stack"><p class="eyebrow">COMMUNITY</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and host resources</li><li>Registrations and basic attendance counts</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${S.orgPlan==='Free'?badge('Current plan','check','success'):'<button class="btn" data-act="planpreview" data-v="Free">Preview Community plan</button>'}</section><section class="card stack"><p class="eyebrow">PARTNER · ANNUAL SUBSCRIPTION</p><h2>Understand your impact.</h2><p>For organizations running an ongoing college-access program.</p><ul class="plan-features"><li>Everything in Community</li><li>Reports across events and application seasons</li><li>Aggregate audience and engagement trends</li><li>Reporting exports and team reporting tools (proposed)</li></ul><p class="small muted">Proposed billing: one organization, billed yearly. Price to be validated with pilot partners.</p><button class="btn primary" data-act="planpreview" data-v="Partner">${S.orgPlan==='Partner'?'Partner preview active':'Preview Partner plan'}</button><p class="small muted">Demo only · no purchase or billing</p></section></div><section class="card stack" style="margin-top:24px"><h2>Sponsorship is separate.</h2><p>Optional, clearly labeled placements are purchased per campaign. They do not change recommendation ranking or buy faster review.</p><p class="small muted">Commercial programs pay to be featured and are labeled Sponsored. A subscription is never a student-facing trust badge.</p></section>`;
+    const gate = hostGate(); if (gate) return gate;
+    const p = planFor(ORG.cal);
+    if (!p) return '<div class="empty">Loading your plan…</div>';
+    const partner = isPartner(p), requested = !partner && p.requested_at;
+    const partnerAction = partner
+      ? `${badge("Current plan", "check", "success")}<p class="small muted">Active until ${esc(fmtDate(p.active_until))}.</p><a class="btn primary" href="#/host/report">${ic("chart")}Open Partner report</a>`
+      : requested
+        ? `${badge("Request received", "clock", "warning")}<p class="small muted">Sent ${esc(fmtDate(p.requested_at))}. The Commons team will follow up by email with an invoice and turn the plan on. Nothing is charged in the app.</p>`
+        : `<label class="field"><span>Anything we should know? <span class="muted">· optional</span></span><textarea class="input" id="partnerNote" rows="2" maxlength="500" placeholder="e.g. We run 6 info sessions a year and want to compare them">${esc(S.partnerNote)}</textarea></label><button class="btn primary" data-act="partnerreq">Request Partner plan</button><p class="small muted">No payment in the app. We confirm pricing and send an invoice before anything changes.</p>`;
+    return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>A plan for your organization.</h1><p class="muted">Host freely. Pay for deeper reporting when you need it.</p></div><span class="pill outline">${hostPlanLabel()}</span></div>
+    <div class="cols2"><section class="card stack"><p class="eyebrow">COMMUNITY · FREE</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and next steps</li><li>Per-event reach: RSVPs, new-to-you rate, next-step clicks, questions</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${partner ? "" : badge("Current plan", "check", "success")}</section>
+    <section class="card stack"><p class="eyebrow">PARTNER · ${PARTNER_PRICE.toUpperCase()}</p><h2>Understand your impact.</h2><p>For organizations running an ongoing college-access program. One organization, billed yearly.</p><ul class="plan-features"><li>Everything in Community</li><li><b>Outreach effectiveness:</b> every event side by side, with reach, new-to-you rate and next-step click-through</li><li><b>Engagement trends:</b> RSVPs by month and returning students</li><li><b>Audience interests:</b> application stage, region, topics and academic interests of your attendees</li><li><b>Unmet needs:</b> what students on Commons want vs. what's scheduled</li><li>CSV export of your event comparison</li></ul><p class="small muted">Totals only, never individual students. Groups under 5 are hidden, and students' identity answers (first-gen, financial need, communities) are never included.</p>${partnerAction}</section></div>
+    <section class="card stack" style="margin-top:24px"><h2>Sponsorship is separate.</h2><p>Optional, clearly labeled placements are purchased per campaign. They do not change recommendation ranking or buy faster review.</p><p class="small muted">The Partner plan is never shown to students and is not a trust badge. Every event is reviewed the same way on either plan.</p></section>`;
   }
+
+  function hostReport() {
+    const preview = isReviewer();
+    const gate = preview ? null : hostGate(); if (gate) return gate;
+    const orgId = preview ? previewOrganization()?.id : ORG.cal;
+    if (!orgId) return previewUnavailable();
+    const org = calById(orgId);
+    if (!preview) {
+      const p = planFor(orgId);
+      if (!p) return '<div class="empty">Loading…</div>';
+      if (!isPartner(p)) return `<a class="text-link" href="#/host">${ic("chevL")} Dashboard</a><div class="empty"><h2>The Partner report is part of the Partner plan.</h2><p>Per-event reach stays free on each event's page. Partner adds the cross-event view.</p><a class="btn primary" href="#/host/plan">See the Partner plan</a></div>`;
+    }
+    if (!S.report || S.report.org !== orgId) {
+      S.report = { org: orgId, loading: true };
+      API.partnerReport(orgId).then((r) => { S.report = { org: orgId, data: r }; rerender(); }).catch((err) => { S.report = { org: orgId, error: err.message }; rerender(); });
+    }
+    const back = `<a class="text-link" href="#/host">${ic("chevL")} ${preview ? "Back to host preview" : "Dashboard"}</a>`;
+    if (S.report.loading) return back + '<div class="empty">Building your report…</div>';
+    if (S.report.error) return back + `<div class="empty"><p class="host-error">${esc(S.report.error)}</p></div>`;
+    const R = S.report.data, sm = R.summary || {};
+    const pct = (a, b) => (b ? Math.round((a * 100) / b) + "%" : "—");
+    const evs = R.events || [];
+
+    // Takeaways: plain sentences a host can act on.
+    const tk = [];
+    const withNew = evs.filter((e) => e.answered_heard >= 5);
+    if (withNew.length) { const b = withNew.reduce((x, y) => (y.new_to_host / y.answered_heard > x.new_to_host / x.answered_heard ? y : x)); tk.push(`<b>${esc(b.title)}</b> reached the most new students: ${b.new_to_host} of ${b.answered_heard} hadn't heard of you before.`); }
+    const withClicks = evs.filter((e) => e.rsvps >= 5);
+    if (withClicks.length) { const b = withClicks.reduce((x, y) => (y.next_step_clicks / y.rsvps > x.next_step_clicks / x.rsvps ? y : x)); if (b.next_step_clicks) tk.push(`<b>${esc(b.title)}</b> turned the most attendees into action: ${pct(b.next_step_clicks, b.rsvps)} clicked its next step.`); }
+    if (sm.students >= (R.min_group || 5) && sm.repeat_students) tk.push(`${sm.repeat_students} of ${sm.students} students (${pct(sm.repeat_students, sm.students)}) came to more than one of your events.`);
+    const gaps = (R.needs || []).filter((n) => TOPICS[n.key]).map((n) => ({ ...n, ratio: n.students / Math.max(n.upcoming_events, 1) })).sort((a, b) => b.ratio - a.ratio);
+    if (gaps[0]) tk.push(`Across Commons, <b>${esc(TOPICS[gaps[0].key].short)}</b> has the most students per upcoming event (${gaps[0].students} students, ${gaps[0].upcoming_events} events) — a strong topic for your next session.`);
+
+    const stat = (label, value, note) => `<div class="stat"><span class="label">${label}</span><b>${value}</b>${note ? `<span class="xs muted">${note}</span>` : ""}</div>`;
+    const stats = `<div class="cols4">${stat("Students reached", sm.students ?? 0, `${sm.rsvps ?? 0} RSVP${sm.rsvps === 1 ? "" : "s"} across ${sm.events ?? 0} event${sm.events === 1 ? "" : "s"}`)}${stat("New to you", pct(sm.new_to_host, sm.answered_heard), `${sm.new_to_host ?? 0} of ${sm.answered_heard ?? 0} who answered`)}${stat("Next-step click-through", pct(sm.next_step_clicks, sm.rsvps), `${sm.next_step_clicks ?? 0} click${sm.next_step_clicks === 1 ? "" : "s"}`)}${stat("Returning students", pct(sm.repeat_students, sm.students), `${sm.repeat_students ?? 0} came to 2+ events`)}</div>`;
+
+    const table = `<div class="report-table-wrap"><table class="report-table"><thead><tr><th scope="col">Event</th><th scope="col">Date</th><th scope="col" class="num">RSVPs</th><th scope="col" class="num">New to you</th><th scope="col" class="num">Next-step clicks</th><th scope="col" class="num">Questions</th></tr></thead><tbody>${evs.map((e) => `<tr><th scope="row"><a class="link" href="#/host/event/${esc(e.id)}">${esc(e.title)}</a><span class="xs muted"> · ${esc(e.type)}</span></th><td>${esc(fmtDate(e.starts_at))}</td><td class="num">${e.rsvps}</td><td class="num">${pct(e.new_to_host, e.answered_heard)}</td><td class="num">${e.next_step_clicks} <span class="xs muted">(${pct(e.next_step_clicks, e.rsvps)})</span></td><td class="num">${e.questions}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No published events yet.</td></tr>'}</tbody></table></div>`;
+
+    // Single-series bars: one hue, value in text ink, hover title for exact numbers.
+    const bars = (rows, unit) => { const max = Math.max(1, ...rows.map((r) => r.n)); return `<div class="hbars">${rows.map((r) => `<div class="hbar" title="${esc(r.label)}: ${r.n} ${unit}"><span class="hbar-label">${esc(r.label)}</span><span class="hbar-track"><span class="hbar-fill" style="width:${Math.max(4, (r.n * 100) / max)}%"></span></span><span class="hbar-n">${r.n}</span></div>`).join("")}</div>`; };
+    const months = R.months || [];
+    const monthLabel = (m) => new Date(m + "-15T12:00:00").toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+    const trend = months.length ? bars(months.map((m) => ({ label: monthLabel(m.month), n: m.rsvps })), "RSVPs") : '<p class="small muted">No RSVPs yet.</p>';
+
+    const A = R.audience;
+    const audience = !A ? `<p class="small muted">Audience details appear once ${R.min_group} or more students have RSVP'd to your events.</p>` : `<div class="report-split">
+      <div><h4>Application stage</h4>${bars(A.stage.map((x) => ({ label: x.label, n: x.n })), "students")}</div>
+      <div><h4>Where they live</h4>${A.states.length ? bars(A.states.map((x) => ({ label: x.label, n: x.n })), "students") : '<p class="small muted">Not enough students in any one state yet.</p>'}</div>
+      <div><h4>Topics they follow</h4>${A.topics.length ? bars(A.topics.map((x) => ({ label: TOPICS[x.key]?.short || x.key, n: x.n })), "students") : '<p class="small muted">Not enough answers yet.</p>'}</div>
+      <div><h4>Academic interests</h4>${A.academic.length ? bars(A.academic.map((x) => ({ label: STUDENT_ACADEMIC_INTERESTS[x.key]?.label || x.key, n: x.n })), "students") : '<p class="small muted">Not enough answers yet.</p>'}</div></div>`;
+
+    const needs = gaps.length ? `<div class="report-table-wrap"><table class="report-table"><thead><tr><th scope="col">Topic</th><th scope="col" class="num">Students interested</th><th scope="col" class="num">Upcoming events</th><th scope="col" class="num">Students per event</th></tr></thead><tbody>${gaps.map((n, i) => `<tr><th scope="row">${esc(TOPICS[n.key].short)}${i === 0 ? ` ${badge("Biggest gap", "flag", "warning")}` : ""}</th><td class="num">${n.students}</td><td class="num">${n.upcoming_events}</td><td class="num">${n.ratio.toFixed(1)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="small muted">Not enough student answers yet.</p>';
+
+    return `${back}<div class="page-head"><div><p class="eyebrow">${preview ? "HOST PREVIEW · PARTNER REPORT" : "PARTNER REPORT"}</p><h1>How your outreach is landing.</h1><p class="muted">${esc(org.name)} · ${sm.events ?? 0} published event${sm.events === 1 ? "" : "s"} · updated ${esc(new Date(R.generated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p></div><button class="btn" data-act="reportcsv">${ic("download")}Download CSV</button></div>
+    ${stats}
+    ${tk.length ? `<section class="card stack" style="margin-top:24px"><h2>What stands out</h2><ul class="report-takeaways">${tk.map((t) => `<li>${t}</li>`).join("")}</ul></section>` : ""}
+    <section class="card stack" style="margin-top:24px"><h2>Outreach effectiveness</h2><p class="small muted">Every published event side by side. “New to you” comes from the RSVP question “Had you heard of ${esc(org.name)} before?”.</p>${table}</section>
+    <div class="cols2" style="margin-top:24px"><section class="card stack"><h2>Engagement trend</h2><p class="small muted">RSVPs by the month students signed up.</p>${trend}</section>
+    <section class="card stack"><h2>Unmet needs on Commons</h2><p class="small muted">All students on Commons who picked each topic, against upcoming events on it. Topics with fewer than ${R.min_group} students are hidden.</p>${needs}</section></div>
+    <section class="card stack" style="margin-top:24px"><h2>Who you're reaching</h2><p class="small muted">Totals for the ${A ? A.students : "—"} students who RSVP'd to your events. Groups under ${R.min_group} (or 3 per state, topic and interest) are hidden; identity answers like first-gen, financial need and communities are never included.</p>${audience}</section>`;
+  }
+
 
   // Student accounts can't host. Hosts sign up separately with a work email.
   function studentCannotHost() {
@@ -1066,7 +1156,9 @@ ${esc(draft.text)}</textarea>
       case "rmregion": S.draft.regions = (S.draft.regions || []).filter((st) => st !== v); rerender(); break;
       case "dtog": stop(); S.draft[el.dataset.k] = !S.draft[el.dataset.k]; rerender(); break;
       case "hoststep": {const next=+v;S.hostError='';if(next>S.hostStep){S.draft._step=S.hostStep;const errors=hostDraftErrors(S.draft);if(errors.length){S.hostError=errors.join(' ');rerender();break;}} S.hostStep=next;render();break;}
-      case "planpreview": S.orgPlan=v==='Partner'?'Partner':'Free';rerender();toast('Preview only · no billing yet');break;
+      case "partnerreq": { const note = ($("#partnerNote")?.value || "").trim(); S.partnerNote = note; el.disabled = true; API.requestPartner(note).then((p) => { S.plan = p; S.partnerNote = ""; toast("Request sent. We'll follow up by email."); rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
+      case "reportcsv": { const R = S.report?.data; if (!R) break; const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`; const rows = [["Event", "Date", "Type", "RSVPs", "Answered heard-of question", "New to you", "Next-step clicks", "Questions"], ...(R.events || []).map((e) => [e.title, e.starts_at.slice(0, 10), e.type, e.rsvps, e.answered_heard, e.new_to_host, e.next_step_clicks, e.questions])]; const blob = new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `commons-partner-report-${(calById(S.report.org)?.name || "org").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); break; }
+      case "setplan": { el.disabled = true; API.adminSetPlan(v, el.dataset.d).then(() => { toast(el.dataset.d === "partner" ? "Partner plan active for one year" : "Request declined"); S.adminQ = null; rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
       case "publish": publish(); break;
       case "upgrade": go('#/host/plan');break;
       case "orgconsent": S.orgConsent=!S.orgConsent;break;

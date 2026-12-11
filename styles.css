@@ -692,3 +692,23 @@ body:not(.demo) .prototype-bar{display:none}
 .attendance-track{height:20px;background:var(--pine-100);border-radius:6px;overflow:hidden}
 .attendance-track span{height:100%;display:block;background:var(--pine)}
 @media(max-width:767px){.cover-choices{gap:8px}.cover-choice img{height:70px}.workspace-event>.workspace-thumb{width:60px;height:60px}.workspace-event>div{flex-basis:calc(100% - 80px)}.host-preview-cover{height:160px}}
+
+/* ---------- Partner report ---------- */
+.report-table-wrap{overflow-x:auto}
+.report-table{width:100%;border-collapse:collapse;font-size:14px}
+.report-table th,.report-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.report-table thead th{font-weight:500;color:var(--muted);font-size:12px;white-space:nowrap}
+.report-table tbody th{font-weight:500}
+.report-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.report-table tbody tr:hover{background:var(--sunk)}
+.report-takeaways{margin:0;padding-left:18px;display:grid;gap:8px}
+.report-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.report-split h4{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--muted)}
+.hbars{display:grid;gap:8px}
+.hbar{display:grid;grid-template-columns:minmax(90px,140px) 1fr 32px;align-items:center;gap:10px;font-size:13px;padding:2px 0}
+.hbar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar-track{height:10px;background:var(--line);border-radius:4px;overflow:hidden}
+.hbar-fill{display:block;height:100%;background:var(--pine,#344847);border-radius:0 4px 4px 0}
+.hbar:hover .hbar-fill{background:var(--pine-700,#506261)}
+.hbar-n{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.report-split{grid-template-columns:1fr}.cols4{grid-template-columns:repeat(2,1fr)}}
