@@ -31,7 +31,7 @@ Sign in from the person icon at the top right of the live site. These are demo a
 | :---- | :---- | :---- | :---- |
 | Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions, suggest a host. Verified; Senior in California, first-gen, follows Ashford, Bright Path and Commons Demo College. |
 | Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach, refer other hosts |
-| Commons team (Review page) | team@commons-team.org | 123456789 | Approves organizations, events, students and questions at \#/admin |
+| Commons team (Review page) | team@commons-team.org (role “team”, not a student) | 123456789 | Approves organizations, events, students and questions at \#/admin |
 
 **Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
 
@@ -85,7 +85,7 @@ Database functions: apply\_org (checks the sign-in email is on the org's domain)
 
 Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase): sends one invite email per suggested contact through Resend. It needs secrets RESEND\_API\_KEY and INVITE\_FROM (optional INVITE\_REPLY\_TO, SITE\_URL) set in Supabase → Edge Functions → Secrets. Until they're set, suggestions stay “queued” and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content. SQL for each is in supabase/migrations/.
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content, team\_role. SQL for each is in supabase/migrations/.
 
 Pending rollout: `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
 
@@ -200,6 +200,7 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 10 | this PR | team@commons-team.org now has its own “team” role instead of “student” (migration team\_role); team accounts skip the “This is a student account” host block. Rose and Jake stay student accounts with the team role flag. |
 | Dec 10 | — | Visual redesign (visual-design branch): theme layer in `theme/` (tokens, unified components, motion, faces, landing), loaded after `styles.css`. Signed-out visitors at `#/` see a landing page with student and host entry points. Onboarding, RSVP and next-step get success moments via `celebrate()`. Avatars use logo faces. A presentation enhancer adds onboarding step transitions, a two-column organization board with a sticky Back/Continue bar, collapsed long chip lists, grouped event tags, scroll reveal, smooth toggles, a Discover banner and an RSVP splash. `app.js` changes are 5 one-line hooks; `styles.css` is untouched. See DESIGN.md §08–§10. |
 | Dec 10 | this PR | Hosts can refer other hosts (workspace + Organizations page; invite names the referring org; Review page shows “Referred by”); presentation demo content; applied Jake's FEAT-024 and FIX-001 migrations to Supabase; migrations host\_referrals, demo\_presentation\_content |
 | Dec 10 | — | FIX-002: Filtered explicit stage mismatches before ranking “For you” or selecting “Worth a look”. “All events” keeps its existing filters. |

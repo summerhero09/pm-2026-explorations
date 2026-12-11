@@ -701,6 +701,7 @@ ${esc(draft.text)}</textarea>
 
   function hostGate() {
     if (!API.user) { S.auth.role = "host"; return verification(); }
+    if (isReviewer()) return previewOrganization() ? null : previewUnavailable(); // Commons team: read-only host preview
     if (API.profile && API.profile.role === "student") return studentCannotHost();
     if (!ORG.cal) return orgVerify();
     if (calById(ORG.cal).status !== "verified") return orgVerify();
