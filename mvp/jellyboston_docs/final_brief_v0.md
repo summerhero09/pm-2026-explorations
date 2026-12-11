@@ -85,7 +85,7 @@ Database functions: apply\_org (checks the sign-in email is on the org's domain)
 
 Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase): sends one invite email per suggested contact through Resend. It needs secrets RESEND\_API\_KEY and INVITE\_FROM (optional INVITE\_REPLY\_TO, SITE\_URL) set in Supabase → Edge Functions → Secrets. Until they're set, suggestions stay “queued” and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content, team\_role. SQL for each is in supabase/migrations/.
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content, team\_role, partner\_plan, partner\_report\_access\_fix. SQL for each is in supabase/migrations/.
 
 Pending rollout: `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
 
@@ -130,7 +130,14 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * Sign up with a work email, then apply to verify the organization; the email must be on the org's domain. The org stays pending until the Commons team approves it.  
 * Create an event in 3 steps: details (format, topic, grade, optional decision / community / interest tags, optional states; host type is shown from the verified org and can't be changed), optional join link, cover and a required next step, then a guidelines check. Submitted events stay hidden until approved.  
 * Event page for hosts: RSVPs, % of attendees new to the host, next-step clicks, questions sent ahead. Totals only, never individual students.  
-* Plan page compares the free plan with the proposed Partner plan; preview only, no billing.
+* **Partner plan (\$2,000/yr, Roadmap Theme 3 · Project 3):** per-event reach stays free on each event page. On the Plan page a verified host can **Request Partner plan** (optional note). The Commons team sees it under **Partner plan requests** on the Review page and clicks **Activate for 1 year** (or Decline); billing is by invoice outside the app. Partner hosts get **\#/host/report**:
+  * *Outreach effectiveness:* every published event side by side (RSVPs, new-to-you %, next-step clicks and click-through, questions) plus a CSV download.
+  * *Engagement trend:* RSVPs by month and returning students.
+  * *Audience interests:* application stage, state, topics and academic interests of attendees.
+  * *Unmet needs:* students on Commons per topic vs. upcoming events, with the biggest gap flagged.
+  * *What stands out:* 2–4 plain-sentence takeaways computed from the above.
+  * Privacy: totals only; audience shown only when 5+ students (3+ per state/topic/interest); first-gen, need and community answers are never used. Plan status lives in the private org\_plans table (the org's hosts + the team only) and is never shown to students.
+  * Commons Demo College is an active Partner (until Dec 2027), so the demo host and the team's host preview can open the report.
 
 **Commons team**
 
@@ -160,7 +167,7 @@ P2: medium priority
 
 * **FEAT-016** Set up a team Gmail account (see Open decisions). Use it as the invite reply-to (INVITE\_REPLY\_TO), the owner of the email sender and Stripe accounts, and a contact address on the site.  
 * **FEAT-015** Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND\_API\_KEY and INVITE\_FROM (and INVITE\_REPLY\_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.  
-* **FEAT-012** \$100 payment (due Dec 21): add a Stripe Payment Link button (or take payment outside the app) on the host Plan page for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
+* **FEAT-012** \$100 payment (due Dec 21): the Partner request → activate flow is built, but no money moves in the app. Next: add a Stripe Payment Link (or send an invoice) when a request comes in, for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
 
 P1: low priority (After Dec 11)
 
@@ -200,7 +207,8 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
-| Dec 10 | this PR | team@commons-team.org now has its own “team” role instead of “student” (migration team\_role); team accounts skip the “This is a student account” host block. Rose and Jake stay student accounts with the team role flag. |
+| Dec 10 | this PR | Partner plan: org\_plans table, request → team activation flow, Partner report (\#/host/report) with cross-event comparison, trend, audience, unmet needs and CSV; migrations partner\_plan, partner\_report\_access\_fix (null-safe access check) |
+| Dec 10 | \#18 | team@commons-team.org now has its own “team” role instead of “student” (migration team\_role); team accounts skip the “This is a student account” host block. Rose and Jake stay student accounts with the team role flag. |
 | Dec 10 | — | Visual redesign (visual-design branch): theme layer in `theme/` (tokens, unified components, motion, faces, landing), loaded after `styles.css`. Signed-out visitors at `#/` see a landing page with student and host entry points. Onboarding, RSVP and next-step get success moments via `celebrate()`. Avatars use logo faces. A presentation enhancer adds onboarding step transitions, a two-column organization board with a sticky Back/Continue bar, collapsed long chip lists, grouped event tags, scroll reveal, smooth toggles, a Discover banner and an RSVP splash. `app.js` changes are 5 one-line hooks; `styles.css` is untouched. See DESIGN.md §08–§10. |
 | Dec 10 | this PR | Hosts can refer other hosts (workspace + Organizations page; invite names the referring org; Review page shows “Referred by”); presentation demo content; applied Jake's FEAT-024 and FIX-001 migrations to Supabase; migrations host\_referrals, demo\_presentation\_content |
 | Dec 10 | — | FIX-002: Filtered explicit stage mismatches before ranking “For you” or selecting “Worth a look”. “All events” keeps its existing filters. |
