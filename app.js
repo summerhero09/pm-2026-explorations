@@ -608,7 +608,8 @@ ${esc(draft.text)}</textarea>
 
     const rec = hasSummary ? `<div id="rec" class="card"><h3>Summary</h3><p class="xs muted" style="margin:2px 0 10px">Written by the host${e.views ? ` · ${e.views.toLocaleString()} views` : ""}</p><ul class="prose" style="margin:0;padding-left:18px">${e.summary.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul></div>` : "";
 
-    const verificationNote = cal.verify.replace(/^(Work email on \S+) · (demo organization|organization reviewed by Commons)$/, "$1 ($2)");
+    const [verification, ...verificationDetails] = cal.verify.split(/\s+·\s+/);
+    const verificationNote = verificationDetails.length ? `${verification} (${verificationDetails.join(", ")})` : verification;
     const verifyBox = `<details class="trust">
       <summary>${ic("shield")}<span>Trust details</span></summary>
       <ul>
