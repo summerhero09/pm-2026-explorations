@@ -10,7 +10,7 @@
 
   function mapOrg(o) {
     return { id: o.id, name: o.name, kind: o.kind || "Organization", type: o.org_type, tone: o.tone || "ink",
-      blurb: o.blurb || "", verify: o.verify_note || "Verified by Commons", followers: o.followers || 0,
+      blurb: o.blurb || "", verify: o.verify_note || "", followers: o.followers || 0,
       photo: o.photo, status: o.status, domain: o.domain, website: o.website, demo: o.demo };
   }
 

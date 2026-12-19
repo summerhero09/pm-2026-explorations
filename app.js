@@ -129,7 +129,6 @@ window.startCommons = function () {
     saved: new Set(["s1"]),
     following: new Set(STUDENT.following),
     checks: { s1: new Set(["e0", "d0"]) },
-    verified: !!API.user,
     orgType: "all", orgSearch: "", search: "", verifyMethod: "email", verifyStage: "start", pending: [], topic: "all", forYou: false, fmt: "all", src: "all", loc: "all", decisions: "all", identities: "all", interests: "all", stage: "all", etype: "all", host: "all", moreFilters: false, pickDay: null,
     calMonth: [2027, 2],
     
@@ -392,7 +391,7 @@ window.startCommons = function () {
         <div><div class="org-filters onboarding-org-filters">${organizationFilterControls({ search: o.orgSearch, type: o.orgType, searchId: "onboardingOrgSearch", filterKey: "onboardingOrgType", types })}
           <button id="onboardingOrgReset" class="btn ghost" type="button" data-act="obclearorg" ${!o.orgSearch && o.orgType === "all" ? "hidden" : ""}>Reset filters</button>
         </div><p id="onboardingOrgStatus" class="sr-only" role="status"></p><div id="onboardingOrgResults" class="stack-s">${onboardingOrganizationRows(list)}</div></div>
-        <div class="card mist-card"><h3>Your feed, your way</h3><p class="small">${o.grade==='Other'?'Exploring college':esc(o.grade)+' year'} · ${o.topics.size} topics · ${o.follow.size} organizations</p><p class="small muted">You can browse now. Verification is only needed to RSVP or ask a question.</p></div>`;
+        <div class="card mist-card"><h3>Your feed, your way</h3><p class="small">${o.grade==='Other'?'Exploring college':esc(o.grade)+' year'} · ${o.topics.size} topics · ${o.follow.size} organizations</p><p class="small muted">You can browse now. Sign in to RSVP or send a question.</p></div>`;
     }
     return `<div class="ob onboarding-flow"><div class="row between"><p class="eyebrow">MAKE COMMONS YOURS · ${o.step} OF 3</p><a class="text-link small" href="#/discover">Skip for now</a></div><div class="steps" aria-label="Step ${o.step} of 3">${[1,2,3].map(i=>`<i class="${i<=o.step?'on':''}"></i>`).join('')}</div>${body}<div class="row between"><div>${o.step>1?`<button class="btn ghost" data-act="ob" data-v="${o.step-1}">${ic('chevL')} Back</button>`:''}</div>${o.step<3?next(o.step+1):'<button class="btn primary" data-act="obdone">Show my feed '+ic('chevR')+'</button>'}</div></div>`;
   }
@@ -415,7 +414,7 @@ window.startCommons = function () {
   }
   function evCard(e, { showDate, reason } = {}) {
     const c = calById(e.cal), d = evDate(e);
-    return `<a class="ev" href="#/event/${e.id}"><div><div class="time">${showDate ? fmtDay(d)+' · ' : ''}${fmtTime(d)} ${TZ} <span> / ${e.mins} MIN</span></div><h3>${esc(e.title)}</h3><div class="meta event-org">${logo(c,20)}<span class="org-name">${esc(c.name)}</span><span title="Verified organization">${ic('shield')}</span></div><div class="event-foot">${typeTag(e.type)}<span class="row">${e.source==='external'?`<span title="Hosted externally">${ic('ext')}</span>`:''}${e.recorded?`<span title="Recording included">${ic('video')}</span>`:''}${S.registered.has(e.id)?badge('Going','check','success'):''}${e.demo?badge('Sample','flag','neutral'):''}${e.sponsored?badge('Sponsored','spark','warning'):''}</span></div>${reason?`<p class="small recommendation-reason">${ic("spark")} ${esc(reason)}</p>`:""}</div>${evCover(e)}</a>`;
+    return `<a class="ev" href="#/event/${e.id}"><div><div class="time">${showDate ? fmtDay(d)+' · ' : ''}${fmtTime(d)} ${TZ} <span> / ${e.mins} MIN</span></div><h3>${esc(e.title)}</h3><div class="meta event-org">${logo(c,20)}<span class="org-name">${esc(c.name)}</span>${c.status === "verified" ? `<span title="Verified organization">${ic("shield")}</span>` : ""}</div><div class="event-foot">${typeTag(e.type)}<span class="row">${e.source==='external'?`<span title="Hosted externally">${ic('ext')}</span>`:''}${e.recorded?`<span title="Recording included">${ic('video')}</span>`:''}${S.registered.has(e.id)?badge('Going','check','success'):''}${e.demo?badge('Sample','flag','neutral'):''}${e.sponsored?badge('Sponsored','spark','warning'):''}</span></div>${reason?`<p class="small recommendation-reason">${ic("spark")} ${esc(reason)}</p>`:""}</div>${evCover(e)}</a>`;
   }
 
   function miniCal() {
@@ -465,7 +464,7 @@ window.startCommons = function () {
     ${S.moreFilters?`<div class="filterbar">${select('stage','Grade',[['all','Any grade'],...Object.entries(STAGES)])+select('etype','Format',[['all','Any format'],...EVENT_TYPES.map(t=>[t,t])])+select('fmt','Recording',[['all','Live or recorded'],['recorded','Recorded'],['live','Live only']])+select('host','Host type',[['all','Any host'],...Object.entries(HOST_TYPES)])+select('src','Where it is hosted',[['all','Any host site'],['commons','On Commons'],['external','External site']])+(myState?select('loc','State',[['all','Any state'],['mine','For '+esc(myState)]]):'')}</div>`:''}
     <div class="results-meta"><span>${main.length + exploration.length} events${S.pickDay?' · '+fmtDay(S.pickDay):''}</span><span>${S.forYou?'FOR YOU':'EXPLORE ALL'}</span></div>
     ${feed || '<div class="empty"><h3>No matches yet.</h3><p>Try another search or reset your filters.</p><button class="btn" data-act="clearf">Reset filters</button></div>'}</section>
-    <aside class="stack">${!S.verified?`<a href="#/verify" class="verify-banner">${ic('shield')}<div><b>Make yourself at home.</b><p>Verify to RSVP and ask questions.</p></div>${ic('chevR')}</a>`:''}${miniCal()}<div class="host-sidebar"><div class="row between"><h3>Following</h3><a class="icon-btn" href="#/calendars" title="Explore organizations" aria-label="Explore organizations">${ic('plus')}</a></div>${[...S.following].filter(id=>CALENDARS.some(c=>c.id===id)).map(calById).map(c=>`<a class="org host-mini" href="#/calendar/${c.id}">${logo(c,36)}<div><b>${esc(c.name)}</b><div class="sub">${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} upcoming events</div></div></a>`).join('')}<a class="text-link" href="#/calendars">Explore organizations ${ic('chevR')}</a></div></aside></div>`;
+    <aside class="stack">${!API.user?`<a href="#/verify" class="verify-banner">${ic('user')}<div><b>Sign in</b><p>RSVP and send questions to hosts.</p></div>${ic('chevR')}</a>`:''}${miniCal()}<div class="host-sidebar"><div class="row between"><h3>Following</h3><a class="icon-btn" href="#/calendars" title="Explore organizations" aria-label="Explore organizations">${ic('plus')}</a></div>${[...S.following].filter(id=>CALENDARS.some(c=>c.id===id)).map(calById).map(c=>`<a class="org host-mini" href="#/calendar/${c.id}">${logo(c,36)}<div><b>${esc(c.name)}</b><div class="sub">${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} upcoming events</div></div></a>`).join('')}<a class="text-link" href="#/calendars">Explore organizations ${ic('chevR')}</a></div></aside></div>`;
   }
 
   // ---------- EVENT TAGS ----------
@@ -589,7 +588,7 @@ ${esc(draft.text)}</textarea>
   function eventPage(id) {
     const e = evById(id); if (!e) return `<div class="empty">Event not found.</div>`;
     if (e.status !== "published" && e.cal !== ORG.cal) return `<div class="empty">This event isn't published. <a href="#/discover">Browse events</a></div>`;
-    const d = evDate(e); const cal = calById(e.cal); const mentors = e.speakers || [];
+    const d = evDate(e); const cal = calById(e.cal); const speakers = e.speakers || [];
     const going = S.registered.has(e.id); const isHost = S.role !== "student";
     const hasSummary = e.past && Boolean(e.summary?.length);
     let reg;
@@ -603,7 +602,7 @@ ${esc(draft.text)}</textarea>
         <p class="small ink2">${e.joinUrl ? "Join from this page when it starts." : "The host adds the join link here before the event."}${e.recorded ? " Can't make it? The summary will be here afterward." : ""}</p>
         ${e.joinUrl ? `<a class="btn primary block" href="${esc(e.joinUrl)}" target="_blank" rel="noopener noreferrer">${ic("video")}Join link ${ic("ext")}</a>` : ""}
         <div class="row"><button class="btn sm" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button><button class="btn sm" data-act="invite" data-v="${e.id}">${ic("link")}Copy event link</button><button class="btn sm ghost" data-act="unreg" data-v="${e.id}">Cancel RSVP</button></div></div></div>`;
-    else if (e.source === "external") reg = `<div class="reg"><div class="reg-head">Registration on the host's site</div><div class="reg-body"><p class="small ink2">${esc(cal.name)} runs this event on their own site. We verified the host; registration happens there.</p><button class="btn primary block" style="margin-top:12px" data-act="extreg" data-v="${e.id}">Register on ${esc((e.externalUrl || "").replace(/^https?:\/\//, "").split("/")[0])} ${ic("ext")}</button><button class="btn block" style="margin-top:8px" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button></div></div>`;
+    else if (e.source === "external") reg = `<div class="reg"><div class="reg-head">Registration on the host's site</div><div class="reg-body"><p class="small ink2">${esc(cal.name)} runs this event on their own site.</p><button class="btn primary block" style="margin-top:12px" data-act="extreg" data-v="${e.id}">Register on ${esc((e.externalUrl || "").replace(/^https?:\/\//, "").split("/")[0])} ${ic("ext")}</button><button class="btn block" style="margin-top:8px" data-act="ics" data-v="${e.id}">${ic("cal")}Add to calendar</button></div></div>`;
     else reg = `<div class="reg"><div class="reg-head">Registration</div><div class="reg-body"><p class="small ink2">Free. Join online from any device.${e.recorded ? " Recorded for anyone who can't attend live." : ""}</p><button class="btn primary block" style="margin-top:12px" data-act="reg" data-v="${e.id}">RSVP</button><p class="xs muted" style="margin-top:8px">${e.going} students going${API.user ? "" : " · free account needed to RSVP"}</p></div></div>`;
 
     const rec = hasSummary ? `<div id="rec" class="card"><h3>Summary</h3><p class="xs muted" style="margin:2px 0 10px">Written by the host${e.views ? ` · ${e.views.toLocaleString()} views` : ""}</p><ul class="prose" style="margin:0;padding-left:18px">${e.summary.map((x) => `<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul></div>` : "";
@@ -613,8 +612,7 @@ ${esc(draft.text)}</textarea>
     const verifyBox = `<details class="trust">
       <summary>${ic("shield")}<span>Trust details</span></summary>
       <ul>
-        <li>${esc(verificationNote)}</li>
-        ${mentors.length ? `<li>Mentors verified individually and completed minor-safety training</li>` : ""}
+        ${cal.status === "verified" ? `<li>Organization verified by Commons${verificationNote ? `. ${esc(verificationNote)}` : ""}</li>` : ""}
         <li>${e.sponsored ? `Sponsored by ${esc(e.sponsor)} — sponsor segment is last and labeled` : "No sponsor"}</li>
         <li>Group event (no private messaging with attendees)</li>
       </ul>
@@ -624,7 +622,7 @@ ${esc(draft.text)}</textarea>
       <div class="ed-left stack">${evCover(e)}
         <div><p class="section-title">Presented by</p><a class="org" href="#/calendar/${cal.id}">${logo(cal)}<div><div class="nm">${esc(cal.name)}</div><div class="sub">${esc(cal.kind)}</div></div></a>
           ${!isHost ? `<button class="btn sm block" style="margin-top:10px" data-act="follow" data-v="${cal.id}">${S.following.has(cal.id) ? "Following" : "Follow calendar"}</button>` : ""}</div>
-        ${mentors.length ? `<div><p class="section-title">Speakers</p><div class="people">${mentors.map((m) => `<div class="org">${avatar(m, 32)}<div><div class="nm">${esc(m.name)}</div><div class="sub">${esc(m.school)} · ${esc(m.year)}</div>${(m.tags || []).length ? `<div class="row" style="gap:4px;margin-top:4px">${m.tags.map((t) => `<span class="pill outline" style="font-size:11px">${esc(t)}</span>`).join("")}</div>` : ""}${m.via ? `<div class="xs muted">${ic("shield")} ${esc(m.via)}</div>` : ""}</div></div>`).join("")}</div></div>` : ""}
+        ${speakers.length ? `<div><p class="section-title">Speakers</p><div class="people">${speakers.map((m) => `<div class="org">${avatar(m, 32)}<div><div class="nm">${esc(m.name)}</div><div class="sub">${esc([m.school, m.year].filter(Boolean).join(" · "))}</div>${(m.tags || []).length ? `<div class="row" style="gap:4px;margin-top:4px">${m.tags.map((t) => `<span class="pill outline" style="font-size:11px">${esc(t)}</span>`).join("")}</div>` : ""}</div></div>`).join("")}</div></div>` : ""}
         <div class="small muted">${ic("users")} ${e.going} going${e.views ? ` · ${e.views.toLocaleString()} recording views` : ""}</div>
       </div>
       <div class="stack" style="gap:20px">
@@ -659,11 +657,11 @@ ${esc(draft.text)}</textarea>
     const own = !isReviewer() && S.role === "org" && id === ORG.cal && calById(id).status === "verified";
     return `<div class="partner-banner">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div>
       <div class="partner-identity"><div class="partner-avatar">${logo(c,72)}</div><div>${own ? `<a class="btn" href="#/host/create">${ic("plus")}Create event</a>` : S.role === "student" ? `<button class="btn ${S.following.has(id)?'':'primary'}" data-act="follow" data-v="${id}">${ic(S.following.has(id)?'check':'plus')}${S.following.has(id)?'Following':'Follow organization'}</button>` : ''}</div></div>
-      <div class="grid2"><div class="stack" style="gap:20px"><div><h1>${esc(c.name)}</h1><p class="ink2" style="margin-top:6px">${esc(c.blurb)}</p><div class="row" style="margin-top:10px">${verifiedMark(c.verify)}<span class="small muted">· ${c.followers.toLocaleString()} followers</span></div></div>
+      <div class="grid2"><div class="stack" style="gap:20px"><div><h1>${esc(c.name)}</h1><p class="ink2" style="margin-top:6px">${esc(c.blurb)}</p><div class="row" style="margin-top:10px">${c.status === "verified" ? verifiedMark("Organization verified") : ""}<span class="small muted">· ${c.followers.toLocaleString()} followers</span></div></div>
         <div><p class="section-title">Upcoming</p>${up.length ? up.map((e) => evCard(e, { showDate: true, why: false })).join("") : `<div class="empty">No upcoming events.</div>`}</div>
         ${past.length ? `<div><p class="section-title">Past events</p><div class="cols2">${past.map(pastEventCard).join("")}</div></div>` : ""}
       </div><div class="stack sticky">
-        <div class="card flat"><p class="section-title">About this organization</p><p class="small ink2">${esc(c.kind)}</p><p class="small muted" style="margin-top:6px">${esc(c.verify)}</p></div></div></div>`;
+        <div class="card flat"><p class="section-title">About this organization</p><p class="small ink2">${esc(c.kind)}</p>${c.status === "verified" && c.verify ? `<p class="small muted" style="margin-top:6px">${esc(c.verify)}</p>` : ""}</div></div></div>`;
   }
 
   // ---------- MY EVENTS ----------
@@ -681,22 +679,24 @@ ${esc(draft.text)}</textarea>
     const A = S.auth;
     if (API.user) {
       const p = API.profile || {};
-      const status = p.verification === "verified" ? badge("Student status verified", "shield", "success") : p.verification === "rejected" ? badge("We couldn't verify this account", "flag", "warning") : badge("Verification in review", "clock", "warning");
-      const hostLine = isReviewer() ? `<p class="muted">Commons Reviewer</p><a class="btn" href="#/admin">Open Review</a><a class="btn ghost" href="#/host">Open host preview</a>` : p.role === "host" ? `<p class="muted">Host account${ORG.cal ? " · " + esc(calById(ORG.cal).name) : ""}</p><a class="btn" href="#/host">Go to host workspace</a>` : `<div>${status}</div><p class="small muted">${p.verification === "verified" ? "You're verified. RSVP and send questions to hosts." : "You can RSVP now. The Commons team confirms new student accounts by hand during the pilot, usually within a day."}</p><a class="btn" href="#/onboarding">Edit your preferences</a>`;
+      const status = p.verification === "verified" ? badge("Student status verified", "shield", "success")
+        : p.verification === "rejected" ? badge("Student status could not be verified", "flag", "warning")
+        : p.verification === "pending" ? badge("Student verification pending", "clock", "warning") : "";
+      const hostLine = isReviewer() ? `<p class="muted">Commons Reviewer</p><a class="btn" href="#/admin">Open Review</a><a class="btn ghost" href="#/host">Open host preview</a>` : p.role === "host" ? `<p class="muted">Host account${ORG.cal ? " · " + esc(calById(ORG.cal).name) : ""}</p><a class="btn" href="#/host">Go to host workspace</a>` : `${status ? `<div>${status}</div>` : ""}<p class="small muted">You can RSVP and send questions to hosts.${p.verification === "pending" ? " The Commons team reviews student status manually." : ""}</p><a class="btn" href="#/onboarding">Edit your preferences</a>`;
       return `<div class="verification-page"><section class="verification-card stack"><div class="verification-icon">${ic("user")}</div><p class="eyebrow">YOUR ACCOUNT</p><h1>${esc(p.full_name || "Welcome")}</h1><p class="muted">${esc(API.user.email)}</p>${hostLine}${S.verifyAfter ? `<button class="btn primary block" data-act="verifyfinish">Continue to your event</button>` : ""}<button class="btn ghost" data-act="signout">Sign out</button></section></div>`;
     }
     const host = A.role === "host", signup = A.mode === "signup";
     if (A.sent) return `<div class="verification-page"><section class="verification-card stack"><div class="verification-icon">${ic("inbox")}</div><p class="eyebrow">ONE LAST STEP</p><h1>Check your inbox.</h1><p class="muted">We sent a confirmation link to your email. Open it on this device, then sign in.</p><button class="btn" data-act="authmode" data-v="signin">I've confirmed · sign in</button></section></div>`;
     const field = (id, label, type, ph, extra = "") => `<label class="field">${label}<input class="input" id="${id}" type="${type}" placeholder="${ph}" value="${type === "password" ? "" : esc(A.f[id] || "")}" ${extra}></label>`;
-    const studentFields = signup && !host ? `${field("authName", "Your name", "text", "First and last name", 'autocomplete="name"')}${field("authSchool", "High school", "text", "e.g. Lincoln High School")}<div class="verification-options"><button class="opt ${A.method === "email" ? "on" : ""}" data-act="authmethod" data-v="email">${ic("inbox")}<span><b>School email</b><small>Sign up with your school address</small></span></button><button class="opt ${A.method === "counselor" ? "on" : ""}" data-act="authmethod" data-v="counselor">${ic("users")}<span><b>Counselor confirmation</b><small>No school email? We'll ask your counselor</small></span></button></div>${A.method === "counselor" ? field("authCounselor", "Counselor's email", "email", "counselor@school.org") : ""}` : "";
+    const studentFields = signup && !host ? `${field("authName", "Your name", "text", "First and last name", 'autocomplete="name"')}${field("authSchool", "High school", "text", "e.g. Lincoln High School")}<div class="verification-options"><button class="opt ${A.method === "email" ? "on" : ""}" data-act="authmethod" data-v="email">${ic("inbox")}<span><b>School email</b><small>Sign up with your school address</small></span></button><button class="opt ${A.method === "counselor" ? "on" : ""}" data-act="authmethod" data-v="counselor">${ic("users")}<span><b>Counselor confirmation</b><small>Provide a counselor contact for manual review</small></span></button></div>${A.method === "counselor" ? field("authCounselor", "Counselor's email", "email", "counselor@school.org") : ""}` : "";
     const hostFields = signup && host ? `${field("authName", "Your name", "text", "First and last name", 'autocomplete="name"')}<p class="small muted">Use your work email on your organization's domain. You'll verify the organization next.</p>` : "";
     return `<div class="verification-page"><section class="verification-card stack"><div class="verification-icon">${ic(host ? "cal" : "shield")}</div><p class="eyebrow">${host ? "FOR HOSTS" : "A COMMUNITY BUILT ON TRUST"}</p><h1>${signup ? (host ? "Create a host account." : "Join Commons. It's free.") : "Welcome back."}</h1><p class="muted">${host ? "Colleges, campus groups, and access nonprofits host free events for students." : "Browse without an account. Sign up to RSVP and send questions to hosts."}</p>
       <div class="tabs" role="tablist"><button class="${signup ? "on" : ""}" data-act="authmode" data-v="signup">Create account</button><button class="${!signup ? "on" : ""}" data-act="authmode" data-v="signin">Sign in</button></div>
-      ${studentFields}${hostFields}${field("authEmail", signup && !host && A.method === "email" ? "School email" : signup && host ? "Work email" : "Email", "email", host ? "you@organization.org" : "you@school.org", 'autocomplete="email"')}${field("authPassword", "Password", "password", signup ? "At least 8 characters" : "", `autocomplete="${signup ? "new-password" : "current-password"}"`)}
+      ${studentFields}${hostFields}${field("authEmail", signup && !host && A.method === "email" ? "School email" : signup && host ? "Work email" : "Email", "email", host ? "you@organization.org" : signup && A.method === "email" ? "you@school.org" : "you@example.com", 'autocomplete="email"')}${field("authPassword", "Password", "password", signup ? "At least 8 characters" : "", `autocomplete="${signup ? "new-password" : "current-password"}"`)}
       <p id="authError" class="error-text" role="alert">${esc(A.error)}</p>
       <button class="btn primary block" data-act="authsubmit" ${A.busy ? "disabled" : ""}>${A.busy ? "One moment…" : signup ? "Create account" : "Sign in"} ${ic("chevR")}</button>
       <button class="btn ghost" data-act="authrole" data-v="${host ? "student" : "host"}">${host ? "I'm a student" : "I host events for students"}</button>
-      ${!host ? `<p class="small muted">${ic("lock")} We only use your email to sign you in and confirm you're a student. Background questions are optional and never shared with hosts individually.</p>` : ""}</section></div>`;
+      ${!host ? `<p class="small muted">${ic("lock")} Commons reviews student status separately from email confirmation. You can RSVP and send questions after signing in. Background questions are optional and never shared with hosts individually.</p>` : ""}</section></div>`;
   }
   function pastEventCard(e) {
     const cal = calById(e.cal);
@@ -755,7 +755,7 @@ ${esc(draft.text)}</textarea>
       <section class="card stack"><h2>Past events</h2>${rows(mine.filter((e) => e.past))}</section>
     </div><aside class="stack">
       <section class="card stack"><div class="row between"><h3>${preview ? "Demo organization" : "Your organization"}</h3>${ic("shield")}</div>
-        ${badge("Organization verified", "shield", "success")}<p class="small muted">${esc(cal.verify)}. Every event is still reviewed before students see it.</p>
+        ${badge("Organization verified", "shield", "success")}<p class="small muted">${cal.verify ? `${esc(cal.verify)}. ` : ""}Every event is still reviewed before students see it.</p>
       </section>
       ${preview ? `<section class="card stack"><p class="eyebrow">PARTNER REPORT</p><p class="small muted">Commons Demo College is on the Partner plan.</p><a class="text-link" href="#/host/report">Open Partner report ${ic("chevR")}</a></section>` : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3>${isPartner(planFor(ORG.cal)) ? `<p class="small muted">Cross-event reporting is on.</p><a class="text-link" href="#/host/report">Open Partner report ${ic("chevR")}</a>` : `<p class="small muted">Hosting and per-event reach are free.</p>`}<a class="text-link" href="#/host/plan">Plan & insights ${ic("chevR")}</a></section>`}
       <a class="text-link" href="#/calendar/${cal.id}">View public organization page ${ic("chevR")}</a>
@@ -1007,7 +1007,7 @@ ${esc(draft.text)}</textarea>
     A.error = "";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { A.error = "Enter a valid email address."; return rerender(); }
     if (password.length < 8) { A.error = "Use a password with at least 8 characters."; return rerender(); }
-    if (A.mode === "signup" && A.role === "student" && A.method === "counselor" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val("authCounselor"))) { A.error = "Add your counselor's email so we can confirm with them."; return rerender(); }
+    if (A.mode === "signup" && A.role === "student" && A.method === "counselor" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val("authCounselor"))) { A.error = "Enter a valid counselor email for manual review."; return rerender(); }
     A.busy = true; rerender();
     try {
       if (A.mode === "signup") {

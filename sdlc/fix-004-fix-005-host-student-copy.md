@@ -26,10 +26,12 @@ Open a Student event and expand **Trust details**. Jake approved option C, the s
 
 Sponsored events show the sponsor name and the existing sponsor-segment disclosure.
 
+Stored verification notes use the same style. For example, `Registered 501(c)(3) · org email domain` displays as **Registered 501(c)(3) (org email domain)**.
+
 ## Implementation and checks
 
 1. Share the approved Host labels through `hostPlanLabel()` and place the plan first in the event creation badge. Check both tiers in each affected view.
-2. Keep the Student disclosure’s native `<details>` and `<summary>` elements and its list. Format the known demo and Commons work-email notes in the trust panel and keep stored notes escaped. [Catalog mapping](../api.js#L13)
+2. Keep the Student disclosure’s native `<details>` and `<summary>` elements and its list. Treat spaced middle dots in verification notes as separators and group the details in parentheses. Escape the resulting text before rendering. [Catalog mapping](../api.js#L13)
 3. Check demo and real organization fixtures, sponsored and unsponsored events, and events with and without speakers. The separate FIX-003 plan tracks the accuracy of speaker claims. [Verification copy plan](fix-003-verification-copy.md)
 
 Local route checks passed for both Host tiers on all four surfaces, Student trust details with demo and real organization fixtures, sponsor disclosure, escaped catalog notes, and RSVP with a stubbed API.
