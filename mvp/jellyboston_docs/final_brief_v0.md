@@ -159,8 +159,8 @@ P3: top priority
 
 * **FEAT-001 [done]** Scraping (Jake). Replace sample orgs and events with 40–60 real public ones (Theme 2 P1): college virtual info sessions, QuestBridge and access-nonprofit webinars, cultural-center panels. Each one should say “Hosted by X · Listed on Commons” and have a real next-step link. Insert them as published rows in orgs and events, and fill audience, decisions, identities, interests and regions using the keys in “Event tags” above.  
 * **FEAT-022 [done]** Past events (implemented). Retain ended online events on organization pages under “Past events” and show each event’s recording status.
-* **FEAT-011** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys: personalize the feed as the test student (state, community choices), try the new filters, suggest a host from the Organizations page, create an event with tags as the test host, and approve it from the Review page.  
-* **FEAT-004** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
+* **FEAT-011 [done]** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys: personalize the feed as the test student (state, community choices), try the new filters, suggest a host from the Organizations page, create an event with tags as the test host, and approve it from the Review page.  
+* **FEAT-00 [done]4** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
 * **FEAT-024 / FIX-001 rollout** Verify both migrations in a test database, apply them before deploying the frontend, then walk through academic preferences and reviewer access. Prepare a separate event and host retagging batch for review with exact before-and-after values and a rollback script. [FEAT-024 plan](../../sdlc/feat-024-onboarding-interests.md#retagging-runbook)
 
 P2: medium priority
@@ -179,6 +179,18 @@ P1: low priority (After Dec 11)
 * **FEAT-017** Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
 * **FEAT-018** Turn on Supabase's leaked-password protection (Authentication → Settings); flagged by the Supabase security advisor.  
 * **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now.
+* **FEAT-025** Remove student view / host view button
+* **FEAT-026** Disable commenting from host view 
+* **FEAT-027** Delete sample events 
+* **FEAT-028** Scrape photos for existing groups
+* **FEAT-029** Scrape our 'premium' hosts:
+<hosts>
+1. Yale Y-IEEE
+2. Yale Q&A
+3. Stanford 
+4. University at Buffalo APO
+5. UC San Diego Filipinx club 
+</hosts>
 
 Bugs are tracked separately in Commons\_bug\_list.md.
 
@@ -186,6 +198,36 @@ Bugs are tracked separately in Commons\_bug\_list.md.
 
 **Post-MVP feature:** Explore generated “Worth a look” explanations from verified catalog evidence. Review generated copy before publishing and use tag templates as the fallback.
 
+## Remaining Tasks Divided Jake/Rose (12/19)
+<prompt>
+The following section contains feature work divided between Commons' two primary developers, Jake and Rose. This scopes out what we need to implememnt before final submission on Dec 21st alongside some new features added. FOR AI AGENTS: please update these tasks and mark them `DONE` on completion. Additionally, in the process of implementing these features that you find a bug or another feature that we should add -- alert the developer who is prompting. If approved, please add it to the section `Additional Identified Tasks` with the feature ID and assign it to the developer who is running the current agent that found it.
+</prompt>
+
+**Rose**
+
+Host recruitment and payment
+1. FEAT-016 Set up a team Gmail account (see Open decisions). Use it as the invite reply-to (INVITE_REPLY_TO), the owner of the email sender and Stripe accounts, and a contact address on the site.
+2. FEAT-015 Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND_API_KEY and INVITE_FROM (and INVITE_REPLY_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.
+3. FEAT-012 $100 payment (due Dec 21): the Partner request → activate flow is built, but no money moves in the app. Next: add a Stripe Payment Link (or send an invoice) when a request comes in, for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.
+4. FEAT-006 Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.
+5. FEAT-008 Counselor confirmation only stores the counselor's email; someone on the team has to contact them.
+6. FEAT-009 Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).
+7. FEAT-013 Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).
+8. FEAT-017 Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.
+9. FEAT-030 SANITY CHECK!!! Run the codebase through AI and have it compare against our MVP/roadmap + give feedback
+
+**Jake**
+1. FEAT-024 / FIX-001 rollout Verify both migrations in a test database, apply them before deploying the frontend, then walk through academic preferences and reviewer access. Prepare a separate event and host retagging batch for review with exact before-and-after values and a rollback script. FEAT-024 plan
+2. FEAT-018 Turn on Supabase's leaked-password protection (Authentication → Settings); flagged by the Supabase security advisor.
+3. FEAT-019 Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now.
+4. FEAT-025 Remove student view / host view button
+5. FEAT-026 Disable commenting from host view
+6. FEAT-027 Delete sample events
+7. FEAT-028 Scrape photos for existing groups
+8. FEAT-029 Scrape our 'premium' hosts
+9. FEAT-007 No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.
+
+**Additional Identified Tasks**
 ## Done
 
 * **FIX-002** Filtered explicit stage mismatches from both personalized lists as a follow-up to FEAT-024. [Fix plan and UML](../../sdlc/fix-002-recommendation-stage.md)
