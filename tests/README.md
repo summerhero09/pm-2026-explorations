@@ -4,11 +4,11 @@
 
 `e2e.py` drives the real app in Chromium with Playwright. The page runs the real supabase-js; the test answers its HTTP calls from an in-memory copy of the seeded data (`mock-data.json`), so it never touches the live database and needs no keys.
 
-It walks every main flow (about 95 checks):
+It walks every main flow (94 checks):
 
 - **Student:** the anonymous feed; sign-up; RSVP with the "heard of this host?" question; next-step click; advance question; preferences; personalized picks; every filter; suggest a host.
-- **Host:** sign-up; organization verification; the domain check; Refer a host; $25 spring pilot with Zelle instructions; the Partner plan request; creating an event with tags and a state; editing and cancelling an event.
-- **Commons team:** the review queue; the "Email counselor" link; recording a Zelle payment and exporting the CSV; host suggestions; turning on Partner.
+- **Host:** sign-up; organization verification; the domain check; Refer a host; the Partner plan request and its Zelle instructions; creating an event with tags and a state; editing and cancelling an event.
+- **Commons team:** the review queue; the "Email counselor" link; host suggestions; turning on Partner.
 - **Phone:** six screens at 390 px wide, checked for sideways scrolling.
 
 ### Run it

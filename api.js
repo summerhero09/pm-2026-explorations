@@ -164,8 +164,8 @@
       if (error) throw error;
       return data || { org_id: orgId, plan: "community" };
     },
-    async requestPartner(note, offer = "partner") {
-      const { data, error } = await sb.rpc("request_partner_plan", { p_note: note || "", p_offer: offer });
+    async requestPartner(note) {
+      const { data, error } = await sb.rpc("request_partner_plan", { p_note: note || "" });
       if (error) throw error;
       return data;
     },
@@ -173,22 +173,6 @@
       const { data, error } = await sb.rpc("partner_report", { p_org: orgId });
       if (error) throw error;
       return data;
-    },
-    // FEAT-012: payments received by Zelle, recorded by the Commons team.
-    async payments() {
-      const { data, error } = await sb.from("host_payments").select("*").order("received_on", { ascending: false }).order("id", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-    async recordPayment(p) {
-      const { data, error } = await sb.rpc("admin_record_payment", { p_org: p.org || "", p_payer_name: p.payer, p_payer_org: p.payerOrg || "",
-        p_amount: p.amount, p_received_on: p.date || null, p_note: p.note || "", p_activate: !!p.activate });
-      if (error) throw error;
-      return data;
-    },
-    async deletePayment(id) {
-      const { error } = await sb.from("host_payments").delete().eq("id", id);
-      if (error) throw error;
     },
     async adminSetPlan(orgId, plan) {
       const { data, error } = await sb.rpc("admin_set_plan", { p_org: orgId, p_plan: plan });

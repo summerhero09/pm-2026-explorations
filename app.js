@@ -283,7 +283,7 @@ window.startCommons = function () {
   ];
   const ROLE_OF = (p) => p.startsWith("/host") ? "org" : null;
 
-  // FEAT-016: one public contact address for students, hosts and partners (also the Zelle recipient and invite sender).
+  // FEAT-016: one public contact address for students, hosts and partners (also the invite sender).
   const TEAM_EMAIL = "commons.team.mail@gmail.com";
   const siteFoot = () => `<footer class="site-foot"><span>Commons · a student pilot built at Yale</span><span>Questions, partnerships or a host to recommend: <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a></span></footer>`;
   function render() {
@@ -723,9 +723,8 @@ ${esc(draft.text)}</textarea>
   // ---------- PARTNER PLAN ----------
   // Plan status lives in org_plans (private to the org and the Commons team), never on student-facing pages.
   const PARTNER_PRICE = "$2,000 / year";
-  // FEAT-012: the paid spring pilot. Paid by Zelle to the team inbox; the team records it on the Review page.
-  const PILOT = { price: "$25", amount: 25, until: "2027-06-30", untilLabel: "June 30, 2027",
-    includes: ["The full Partner report through June 30, 2027: every event side by side, trends, audience interests and unmet needs, with CSV export", "Hands-on setup: we help you draft, tag and publish your first session", "Hosting stays free, with the same review and verification as every host"] };
+  // FEAT-012: hosts pay by Zelle outside the app; no payment service is connected. The team turns the plan on once the money arrives.
+  const ZELLE = { phone: "[1234567890]", amount: "$2,000", plan: "Partner plan (1 year)" }; // TODO: the team's real Zelle phone number
   function planFor(orgId) {
     if (!orgId) return null;
     if (!S.plan || S.plan.org_id !== orgId) {
@@ -736,7 +735,7 @@ ${esc(draft.text)}</textarea>
   }
   const isPartner = (p) => p && p.plan === "partner" && (!p.active_until || p.active_until >= new Date().toISOString().slice(0, 10));
   const fmtDate = (d) => new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  function hostPlanLabel() { const p = planFor(ORG.cal); return isPartner(p) ? (p.offer === "pilot" ? "Partner pilot (spring)" : "Partner (annual)") : "Community (free)"; }
+  function hostPlanLabel() { const p = planFor(ORG.cal); return isPartner(p) ? "Partner (annual)" : "Community (free)"; }
   const previewOrganization = () => CALENDARS.find((c) => c.id === "demo-host" && c.demo && c.status === "verified");
   const previewUnavailable = () => '<div class="empty"><h2>Host preview is unavailable</h2><p>The verified Commons Demo College is missing.</p><a class="link" href="#/discover">Back to student view</a></div>';
 
@@ -924,52 +923,12 @@ ${esc(draft.text)}</textarea>
       ${sec('Organizations', Q.orgs, o => `<div class="card flat stack-s"><b>${esc(o.name)}</b><span class="small muted">${esc(o.kind || '')} · domain ${esc(o.domain)} · applied as ${esc(o.email || '')}${o.website ? ' · ' + esc(o.website) : ''}</span>${btns('org', o.id, 'verified', 'rejected')}</div>`)}
       ${sec('Events', Q.events, e => `<div class="card flat stack-s"><b>${esc(e.title)}</b><span class="small muted">${esc(e.org)} · ${new Date(e.starts_at).toLocaleString()} · next step ${esc(e.next_step_url || 'none')}${e.sponsored ? ' · sponsored by ' + esc(e.sponsor) : ''}</span>${btns('event', e.id, 'published', 'rejected')}</div>`)}
       ${sec('Students', Q.students, s => `<div class="card flat stack-s"><b>${esc(s.name || s.email)}</b><span class="small muted">${esc(s.email)}${s.school ? ' · ' + esc(s.school) : ''}${s.method ? ' · ' + esc(s.method) : ''}</span>${counselorLink(s)}${btns('student', s.id, 'verified', 'rejected')}</div>`)}
-      ${sec('Partner plan requests', Q.plans || [], r => `<div class="card flat stack-s"><div class="row between"><b>${esc(r.org)}</b><span class="xs muted">${esc(new Date(r.requested_at).toLocaleDateString())}</span></div><span class="small muted">${esc(r.kind || r.type || "")} · ${r.offer === "pilot" ? `Spring pilot · ${PILOT.price} by Zelle` : `${PARTNER_PRICE} · invoice outside the app`}${r.email ? ` · ${esc(r.email)}` : ""}</span>${r.note && r.note !== "Spring pilot" ? `<p class="small">“${esc(r.note)}”</p>` : ""}<div class="row">${r.offer === "pilot" ? `<button class="btn sm primary" data-act="paymodal" data-v="${esc(r.org_id)}" data-d="${esc(r.org)}">Record Zelle payment</button>` : `<button class="btn sm primary" data-act="setplan" data-v="${esc(r.org_id)}" data-d="partner">Activate for 1 year</button>`}<button class="btn sm ghost" data-act="setplan" data-v="${esc(r.org_id)}" data-d="community">Decline</button></div></div>`)}
-      ${paymentsSection()}
+      ${sec('Partner plan requests', Q.plans || [], r => `<div class="card flat stack-s"><div class="row between"><b>${esc(r.org)}</b><span class="xs muted">${esc(new Date(r.requested_at).toLocaleDateString())}</span></div><span class="small muted">${esc(r.kind || r.type || "")} · ${PARTNER_PRICE} · Zelle to ${ZELLE.phone}${r.email ? ` · ${esc(r.email)}` : ""}</span>${r.note ? `<p class="small">“${esc(r.note)}”</p>` : ""}<div class="row"><button class="btn sm primary" data-act="setplan" data-v="${esc(r.org_id)}" data-d="partner">Zelle received · activate for 1 year</button><button class="btn sm ghost" data-act="setplan" data-v="${esc(r.org_id)}" data-d="community">Decline</button></div></div>`)}
       ${sec('Questions', Q.questions, q => `<div class="card flat stack-s"><p>${esc(q.body)}</p><span class="small muted">${esc(q.event)}</span>${btns('question', q.id, 'approved', 'rejected')}</div>`)}
       ${suggestionsSection()}
     </div>`;
   }
   // ---------- PAYMENTS (FEAT-012) ----------
-  function paymentsSection() {
-    if (!S.payments) { S.payments = "loading"; API.payments().then((r) => { S.payments = r; rerender(); }).catch((err) => { S.payments = { error: err.message }; rerender(); }); }
-    const L = S.payments;
-    if (L === "loading") return '<section class="card stack"><h2>Payments</h2><p class="small muted">Loading…</p></section>';
-    if (L.error) return `<section class="card stack"><h2>Payments</h2><p class="small muted">${esc(L.error)}</p></section>`;
-    const total = L.reduce((t, x) => t + Number(x.amount), 0);
-    const goal = 100, pct = Math.min(100, Math.round((total * 100) / goal));
-    return `<section class="card stack"><div class="row between"><h2>Payments · $${total.toFixed(2).replace(/\.00$/, "")} received</h2><div class="row"><button class="btn sm" data-act="paycsv">${ic("download")}CSV</button><button class="btn sm primary" data-act="paymodal">Record a payment</button></div></div>
-      <p class="small muted">Zelle to ${TEAM_EMAIL}. Course goal: $${goal} from real hosts by Dec 21 (not teammates, friends or family).</p>
-      <div class="hbar" title="$${total} of $${goal}"><span class="hbar-label">Toward $${goal}</span><span class="hbar-track"><span class="hbar-fill" style="width:${Math.max(2, pct)}%"></span></span><span class="hbar-n">${pct}%</span></div>
-      ${L.length ? `<div class="report-table-wrap"><table class="report-table"><thead><tr><th scope="col">Received</th><th scope="col">Payer</th><th scope="col">Organization</th><th scope="col" class="num">Amount</th><th scope="col"></th></tr></thead><tbody>${L.map((x) => `<tr><td>${esc(fmtDate(x.received_on))}</td><th scope="row">${esc(x.payer_name)}${x.note ? `<span class="xs muted"> · ${esc(x.note)}</span>` : ""}</th><td>${esc((x.org_id && CALENDARS.find((c) => c.id === x.org_id)?.name) || x.payer_org || "—")}</td><td class="num">$${Number(x.amount).toFixed(2)}</td><td class="num"><button class="btn sm ghost" data-act="paydelete" data-v="${x.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>` : '<p class="small muted">No payments recorded yet.</p>'}</section>`;
-  }
-  function confirmDelete(el) { if (el.dataset.confirm) return true; el.dataset.confirm = "1"; el.textContent = "Click again to remove"; return false; }
-  function paymentModal(orgId, orgName) {
-    const orgs = CALENDARS.filter((c) => c.id !== "commons").sort((a, b) => a.name.localeCompare(b.name));
-    modal(`<form class="stack" id="payForm" novalidate><div class="row between"><p class="eyebrow">RECORD A PAYMENT</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>${orgName ? esc(orgName) : "Zelle payment received"}</h2>
-      <p class="small muted">Record only money that has arrived. Payments must come from real hosts, not teammates, friends or family.</p>
-      ${orgId ? `<input type="hidden" id="payOrg" value="${esc(orgId)}">` : `<label class="field"><span>Organization on Commons <span class="muted">· optional</span></span><select class="input" id="payOrg"><option value="">Not on Commons yet</option>${orgs.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label><label class="field"><span>Organization name if not listed</span><input class="input" id="payPayerOrg" maxlength="160" placeholder="e.g. Yale Y-IEEE"></label>`}
-      <label class="field"><span>Who paid (name on the Zelle payment)</span><input class="input" id="payName" maxlength="120" autocomplete="off"></label>
-      <div class="cols2"><label class="field"><span>Amount ($)</span><input class="input" id="payAmount" type="number" min="1" step="0.01" value="${PILOT.amount}"></label><label class="field"><span>Received on</span><input class="input" id="payDate" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
-      <label class="field"><span>Note <span class="muted">· optional</span></span><input class="input" id="payNote" maxlength="500" placeholder="e.g. Zelle memo, what they said about the offer"></label>
-      <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="payActivate" ${orgId ? "checked" : ""} style="flex:none;margin-top:2px"> <span>Turn on the spring pilot for this organization (Partner report through ${PILOT.untilLabel})</span></label>
-      <p class="error-text" id="payErr" role="alert"></p>
-      <div class="row"><button class="btn primary" type="submit" id="paySend">Save payment</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`);
-    $("#payName").focus();
-  }
-  async function savePayment() {
-    const v = (id) => ($("#" + id)?.value || "").trim(), err = $("#payErr"), btn = $("#paySend");
-    const p = { org: v("payOrg"), payerOrg: v("payPayerOrg"), payer: v("payName"), amount: Number(v("payAmount")), date: v("payDate"), note: v("payNote"), activate: $("#payActivate")?.checked };
-    err.textContent = "";
-    if (p.payer.length < 2) { err.textContent = "Add the payer's name."; return; }
-    if (!(p.amount > 0)) { err.textContent = "Add the amount received."; return; }
-    if (!p.org && !p.payerOrg) { err.textContent = "Pick the organization or type its name."; return; }
-    if (p.activate && !p.org) { err.textContent = "Pick the organization on Commons to turn the pilot on."; return; }
-    btn.disabled = true; btn.textContent = "Saving…";
-    try { await API.recordPayment(p); closeModal(); S.payments = null; S.adminQ = null; toast(p.activate ? "Payment saved and pilot turned on" : "Payment saved"); rerender(); }
-    catch (e) { err.textContent = e.message || "Couldn't save."; btn.disabled = false; btn.textContent = "Save payment"; }
-  }
-
   function suggestionsSection() {
     if (!S.adminSugg) { S.adminSugg = "loading"; API.hostSuggestions().then(r => { S.adminSugg = r; rerender(); }).catch(err => { S.adminSugg = { error: err.message }; rerender(); }); }
     const L = S.adminSugg;
@@ -990,24 +949,16 @@ ${esc(draft.text)}</textarea>
     const p = planFor(ORG.cal);
     if (!p) return '<div class="empty">Loading your plan…</div>';
     const partner = isPartner(p), requested = !partner && p.requested_at;
-    const pilotActive = partner && p.offer === "pilot", pilotRequested = requested && p.offer === "pilot";
     const orgName = calById(ORG.cal)?.name || "your organization";
-    const zelle = `<div class="pay-box stack-s"><b>Pay ${PILOT.price} by Zelle</b><ol class="small" style="margin:0;padding-left:18px"><li>In your bank's app, open Zelle and send <b>${PILOT.price}</b> to <b>${TEAM_EMAIL}</b>.</li><li>In the memo, write <b>${esc(orgName)} spring pilot</b>.</li><li>We turn the pilot on once it arrives, usually within a day, and email you a receipt.</li></ol><p class="xs muted">Questions? Email <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a>.</p></div>`;
-    const pilotAction = pilotActive
-      ? `${badge("Pilot active", "check", "success")}<p class="small muted">Through ${esc(fmtDate(p.active_until))}.</p><a class="btn primary" href="#/host/report">${ic("chart")}Open Partner report</a>`
-      : partner ? `<p class="small muted">Included in your Partner plan.</p>`
-      : pilotRequested ? `${badge("Pilot requested", "clock", "warning")}${zelle}`
-      : `<button class="btn primary" data-act="pilotreq">Join the spring pilot · ${PILOT.price}</button><p class="xs muted">You'll see how to pay by Zelle next. Nothing is charged in the app.</p>`;
-    const pilotCard = `<section class="card stack" style="margin-top:24px"><p class="eyebrow">SPRING PILOT · ${PILOT.price} · THROUGH ${PILOT.untilLabel.toUpperCase()}</p><h2>Try Partner for the spring.</h2><p>For organizations joining our first student pilot. One payment, no renewal.</p><ul class="plan-features">${PILOT.includes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${pilotAction}</section>`;
-    const partnerAction = pilotActive ? `<p class="small muted">Your spring pilot includes the Partner report. The annual plan starts after the pilot.</p>` : partner
+    const zelle = `<div class="pay-box stack-s"><b>Pay by Zelle</b><ol class="small" style="margin:0;padding-left:18px"><li>In your bank's app, open Zelle and send <b>${ZELLE.amount}</b> for the <b>${ZELLE.plan}</b> to <b>${ZELLE.phone}</b>.</li><li>In the memo, write <b>${esc(orgName)} Partner plan</b>.</li><li>We turn the plan on once it arrives, usually within a day, and email you from ${TEAM_EMAIL}.</li></ol><p class="xs muted">Nothing is charged in the app. Questions? Email <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a>.</p></div>`;
+    const partnerAction = partner
       ? `${badge("Current plan", "check", "success")}<p class="small muted">Active until ${esc(fmtDate(p.active_until))}.</p><a class="btn primary" href="#/host/report">${ic("chart")}Open Partner report</a>`
       : requested
-        ? (pilotRequested ? `<p class="small muted">You asked for the spring pilot below.</p>` : `${badge("Request received", "clock", "warning")}<p class="small muted">Sent ${esc(fmtDate(p.requested_at))}. The Commons team will email you from ${TEAM_EMAIL} to set up payment and turn the plan on. Nothing is charged in the app.</p>`)
-        : `<label class="field"><span>Anything we should know? <span class="muted">· optional</span></span><textarea class="input" id="partnerNote" rows="2" maxlength="500" placeholder="e.g. We run 6 info sessions a year and want to compare them">${esc(S.partnerNote)}</textarea></label><button class="btn primary" data-act="partnerreq">Request Partner plan</button><p class="small muted">No payment in the app. We confirm pricing and send an invoice before anything changes.</p>`;
+        ? `${badge("Request received", "clock", "warning")}<p class="small muted">Sent ${esc(fmtDate(p.requested_at))}.</p>${zelle}`
+        : `<label class="field"><span>Anything we should know? <span class="muted">· optional</span></span><textarea class="input" id="partnerNote" rows="2" maxlength="500" placeholder="e.g. We run 6 info sessions a year and want to compare them">${esc(S.partnerNote)}</textarea></label><button class="btn primary" data-act="partnerreq">Request Partner plan</button><p class="small muted">You'll pay ${ZELLE.amount} by Zelle to ${ZELLE.phone}. Nothing is charged in the app.</p>`;
     return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>A plan for your organization.</h1><p class="muted">Host freely. Pay for deeper reporting when you need it.</p></div><span class="pill outline">${hostPlanLabel()}</span></div>
-    <div class="cols2"><section class="card stack"><p class="eyebrow">COMMUNITY · FREE</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and next steps</li><li>Per-event reach: RSVPs, new-to-you rate, next-step clicks, questions</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${partner ? "" : badge("Current plan", "check", "success")}</section>
+    <div class="cols2" style="align-items:start"><section class="card stack"><p class="eyebrow">COMMUNITY · FREE</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and next steps</li><li>Per-event reach: RSVPs, new-to-you rate, next-step clicks, questions</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${partner ? "" : badge("Current plan", "check", "success")}</section>
     <section class="card stack"><p class="eyebrow">PARTNER · ${PARTNER_PRICE.toUpperCase()}</p><h2>Understand your impact.</h2><p>For organizations running an ongoing college-access program. One organization, billed yearly.</p><ul class="plan-features"><li>Everything in Community</li><li><b>Outreach effectiveness:</b> every event side by side, with reach, new-to-you rate and next-step click-through</li><li><b>Engagement trends:</b> RSVPs by month and returning students</li><li><b>Audience interests:</b> application stage, region, topics and academic interests of your attendees</li><li><b>Unmet needs:</b> what students on Commons want vs. what's scheduled</li><li>CSV export of your event comparison</li></ul><p class="small muted">Totals only, never individual students. Groups under 5 are hidden, and students' identity answers (first-gen, financial need, communities) are never included.</p>${partnerAction}</section></div>
-    ${pilotCard}
     <section class="card stack" style="margin-top:24px"><h2>Sponsorship is separate.</h2><p>Optional, clearly labeled placements are purchased per campaign. They do not change recommendation ranking or buy faster review.</p><p class="small muted">The Partner plan is never shown to students and is not a trust badge. Every event is reviewed the same way on either plan.</p></section>`;
   }
 
@@ -1214,7 +1165,6 @@ ${esc(draft.text)}</textarea>
   document.addEventListener("submit", (ev) => {
     const form = ev.target;
     if (form.id === "suggestForm") { ev.preventDefault(); sendSuggestion(); return; }
-    if (form.id === "payForm") { ev.preventDefault(); savePayment(); return; }
     if (form.id === "evEditForm") { ev.preventDefault(); saveEventEdit(form); return; }
     if (form.id === "evCancelForm") { ev.preventDefault(); saveEventCancel(form); return; }
     if (form.id !== "event-question") return;
@@ -1236,7 +1186,7 @@ ${esc(draft.text)}</textarea>
       case "authsubmit": authSubmit(); break;
       case "signout": API.signOut().then(()=>location.replace(location.pathname)); break;
       case "review": { el.disabled=true; API.adminReview(el.dataset.k, v, el.dataset.d).then(()=>{ toast("Saved"); S.adminQ=null; rerender(); }).catch(err=>{ toast(err.message); el.disabled=false; }); break; }
-      case "adminreload": S.adminQ=null; S.adminSugg=null; S.payments=null; rerender(); break;
+      case "adminreload": S.adminQ=null; S.adminSugg=null; rerender(); break;
       case "suggesthost": if (!canSuggestHost()) break; if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
       case "closemodal": closeModal(); break;
       case "sgsend": { el.disabled = true; API.sendInvite(v).then(r => { toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : "Not sent: " + (r.status || "unknown")); S.adminSugg = null; rerender(); }).catch(err => { toast("Couldn't send: " + err.message); el.disabled = false; }); break; }
@@ -1305,13 +1255,9 @@ ${esc(draft.text)}</textarea>
       case "rmregion": S.draft.regions = (S.draft.regions || []).filter((st) => st !== v); rerender(); break;
       case "dtog": stop(); S.draft[el.dataset.k] = !S.draft[el.dataset.k]; rerender(); break;
       case "hoststep": {const next=+v;S.hostError='';if(next>S.hostStep){S.draft._step=S.hostStep;const errors=hostDraftErrors(S.draft);if(errors.length){S.hostError=errors.join(' ');rerender();break;}} S.hostStep=next;render();break;}
-      case "pilotreq": { el.disabled = true; API.requestPartner("Spring pilot", "pilot").then((p) => { S.plan = p; toast("Pilot requested. Pay by Zelle to finish."); rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
       case "evedit": { const e = evById(v); if (e) eventEditModal(e); break; }
       case "evcancel": { const e = evById(v); if (e) cancelEventModal(e); break; }
-      case "paymodal": paymentModal(el.dataset.v || "", el.dataset.d || ""); break;
-      case "paydelete": if (!confirmDelete(el)) break; API.deletePayment(v).then(() => { S.payments = null; rerender(); toast("Payment removed"); }).catch((err) => toast(err.message)); break;
-      case "paycsv": { const L = Array.isArray(S.payments) ? S.payments : []; const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`; const rows = [["Received", "Payer", "Payer organization", "Commons organization", "Amount", "Method", "Note"], ...L.map((x) => [x.received_on, x.payer_name, x.payer_org, (x.org_id && CALENDARS.find((c) => c.id === x.org_id)?.name) || "", x.amount, x.method, x.note])]; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "commons-payments.csv"; a.click(); break; }
-      case "partnerreq": { const note = ($("#partnerNote")?.value || "").trim(); S.partnerNote = note; el.disabled = true; API.requestPartner(note).then((p) => { S.plan = p; S.partnerNote = ""; toast("Request sent. We'll follow up by email."); rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
+      case "partnerreq": { const note = ($("#partnerNote")?.value || "").trim(); S.partnerNote = note; el.disabled = true; API.requestPartner(note).then((p) => { S.plan = p; S.partnerNote = ""; toast("Request sent. Pay by Zelle to finish."); rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
       case "reportcsv": { const R = S.report?.data; if (!R) break; const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`; const rows = [["Event", "Date", "Type", "RSVPs", "Answered heard-of question", "New to you", "Next-step clicks", "Questions"], ...(R.events || []).map((e) => [e.title, e.starts_at.slice(0, 10), e.type, e.rsvps, e.answered_heard, e.new_to_host, e.next_step_clicks, e.questions])]; const blob = new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `commons-partner-report-${(calById(S.report.org)?.name || "org").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); break; }
       case "setplan": { el.disabled = true; API.adminSetPlan(v, el.dataset.d).then(() => { toast(el.dataset.d === "partner" ? "Partner plan active for one year" : "Request declined"); S.adminQ = null; rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
       case "publish": publish(); break;
