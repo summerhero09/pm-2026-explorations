@@ -712,3 +712,11 @@ body:not(.demo) .prototype-bar{display:none}
 .hbar:hover .hbar-fill{background:var(--pine-700,#506261)}
 .hbar-n{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.report-split{grid-template-columns:1fr}.cols4{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- Site footer (FEAT-016) ---------- */
+.site-foot{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between;max-width:1200px;margin:48px auto 0;padding:20px 24px 32px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.site-foot a{word-break:break-all}
+
+/* FEAT-012: Zelle payment instructions for the spring pilot */
+.pay-box{border:1px solid var(--line, #e3ded3);background:var(--green-bg, #eef5ef);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5}
+.pay-box ol li{margin:2px 0}

@@ -24,7 +24,7 @@
       sponsored: e.sponsored, sponsor: e.sponsor, cover: e.cover, tags: e.audience || [], regions: e.regions || [], decisions: e.decisions || [], identities: e.identities || [], interests: e.interests || [], about: e.about,
       externalUrl: e.join_url, joinUrl: e.join_url,
       past: ended, summary: e.summary || null, noRecordingYet: ended && e.recorded && !e.recording_url,
-      recordingUrl: e.recording_url,
+      recordingUrl: e.recording_url, cancelled: !!e.cancelled_at, cancelNote: e.cancel_note || null, audience: e.audience || [],
       pending: e.status === "pending", rejected: e.status === "rejected", status: e.status, demo: e.demo,
       nextStep: e.next_step_url ? { title: e.next_step_title, about: e.next_step_about, url: e.next_step_url,
         label: e.next_step_label || "Learn more", deadline: e.next_step_deadline } : null
@@ -112,6 +112,24 @@
       if (error) throw error;
       return mapEvent(data);
     },
+    // FEAT-006: hosts edit logistics of their own events (no re-review) and cancel them.
+    async updateEvent(id, p) {
+      const { data, error } = await sb.rpc("host_update_event", { p_id: id, p_starts_at: p.startsAt, p_mins: p.mins, p_join_url: p.joinUrl,
+        p_recording_url: p.recordingUrl, p_summary: p.summary, p_audience: p.audience, p_decisions: p.decisions, p_identities: p.identities,
+        p_interests: p.interests, p_regions: p.regions });
+      if (error) throw error;
+      return API.replaceEvent(data);
+    },
+    async cancelEvent(id, note) {
+      const { data, error } = await sb.rpc("host_cancel_event", { p_id: id, p_note: note || null });
+      if (error) throw error;
+      return API.replaceEvent(data);
+    },
+    replaceEvent(row) {
+      const ev = mapEvent(row), i = window.EVENTS.findIndex((e) => e.id === ev.id);
+      if (i >= 0) window.EVENTS[i] = ev; else window.EVENTS.push(ev);
+      return ev;
+    },
     async eventStats(eventId) {
       const { data, error } = await sb.rpc("event_stats", { p_event: eventId });
       if (error) throw error;
@@ -146,8 +164,8 @@
       if (error) throw error;
       return data || { org_id: orgId, plan: "community" };
     },
-    async requestPartner(note) {
-      const { data, error } = await sb.rpc("request_partner_plan", { p_note: note || "" });
+    async requestPartner(note, offer = "partner") {
+      const { data, error } = await sb.rpc("request_partner_plan", { p_note: note || "", p_offer: offer });
       if (error) throw error;
       return data;
     },
@@ -155,6 +173,22 @@
       const { data, error } = await sb.rpc("partner_report", { p_org: orgId });
       if (error) throw error;
       return data;
+    },
+    // FEAT-012: payments received by Zelle, recorded by the Commons team.
+    async payments() {
+      const { data, error } = await sb.from("host_payments").select("*").order("received_on", { ascending: false }).order("id", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    async recordPayment(p) {
+      const { data, error } = await sb.rpc("admin_record_payment", { p_org: p.org || "", p_payer_name: p.payer, p_payer_org: p.payerOrg || "",
+        p_amount: p.amount, p_received_on: p.date || null, p_note: p.note || "", p_activate: !!p.activate });
+      if (error) throw error;
+      return data;
+    },
+    async deletePayment(id) {
+      const { error } = await sb.from("host_payments").delete().eq("id", id);
+      if (error) throw error;
     },
     async adminSetPlan(orgId, plan) {
       const { data, error } = await sb.rpc("admin_set_plan", { p_org: orgId, p_plan: plan });
