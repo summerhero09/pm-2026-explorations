@@ -179,7 +179,7 @@ P1: low priority (After Dec 11)
 * **FEAT-017** Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
 * **FEAT-018** Turn on Supabase's leaked-password protection (Authentication → Settings); flagged by the Supabase security advisor.  
 * **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now.
-* **FEAT-025** Remove student view / host view button
+* **FEAT-032** Simplify student and host navigation while preserving reviewer access to Host preview.
 * **FEAT-026** Disable commenting from host view 
 * **FEAT-027** Delete sample events 
 * **FEAT-028** Scrape photos for existing groups
@@ -205,29 +205,52 @@ The following section contains feature work divided between Commons' two primary
 
 **Rose**
 
-Host recruitment and payment
-1. FEAT-016 Set up a team Gmail account (see Open decisions). Use it as the invite reply-to (INVITE_REPLY_TO), the owner of the email sender and Stripe accounts, and a contact address on the site.
-2. FEAT-015 Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND_API_KEY and INVITE_FROM (and INVITE_REPLY_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.
-3. FEAT-012 $100 payment (due Dec 21): the Partner request → activate flow is built, but no money moves in the app. Next: add a Stripe Payment Link (or send an invoice) when a request comes in, for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.
-4. FEAT-006 Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.
-5. FEAT-008 Counselor confirmation only stores the counselor's email; someone on the team has to contact them.
-6. FEAT-009 Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).
-7. FEAT-013 Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).
-8. FEAT-017 Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.
-9. FEAT-030 SANITY CHECK!!! Run the codebase through AI and have it compare against our MVP/roadmap + give feedback
+**P3 · Submission requirements**
+
+1. **FEAT-012** Agree on the $25 offer and collect payment by Dec 21. The four named clubs can reach $100 if each pays. Track Stanford as pending while the team identifies a club. Use a payment link or invoice and record the amount received, who paid, and what the team learned. Explain what the paid offer includes alongside free Community hosting.
+2. **FEAT-009** Run the teaching-team walkthrough on a phone in a fresh session. Check onboarding and filter layout, RSVP, My Events after reload, the official next step, and the host and Review pages. If the walkthrough includes joining or watching a session, configure and test one working join or recording link.
+3. **FEAT-030** Reconcile the roadmap with the tested submission walkthrough. Record any MVP differences, including manual counselor confirmation and the scope of speaker verification.
+
+**P2 · Follow-up after the walkthrough**
+
+1. **FEAT-006** Add host tools for event edits, cancellation, join links, tags, and recordings or summaries. For the submission walkthrough, configure the chosen event through the existing creation or admin flow.
+2. **FEAT-008** Define who handles manual counselor confirmation and what students see while it is pending.
+3. **FEAT-013** Review the stray student account and coordinate sample-data cleanup with Jake under FEAT-027.
+4. **FEAT-017** Add the existing mocked Playwright suite to the repo so both developers can rerun it.
+
+**P1 · Defer until submission requirements are covered**
+
+1. **FEAT-016** Set up the team Gmail account for invite replies, account ownership, and site contact.
+2. **FEAT-015** Configure automatic host-invite email and test the sender with an authorized address. Use the manual Review workflow in the meantime.
 
 **Jake**
-1. FEAT-024 / FIX-001 rollout Verify both migrations in a test database, apply them before deploying the frontend, then walk through academic preferences and reviewer access. Prepare a separate event and host retagging batch for review with exact before-and-after values and a rollback script. FEAT-024 plan
-2. FEAT-018 Turn on Supabase's leaked-password protection (Authentication → Settings); flagged by the Supabase security advisor.
-3. FEAT-019 Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now.
-4. FEAT-025 Remove student view / host view button
-5. FEAT-026 Disable commenting from host view
-6. FEAT-027 Delete sample events
-7. FEAT-028 Scrape photos for existing groups
-8. FEAT-029 Scrape our 'premium' hosts
-9. FEAT-007 No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.
+
+**P3 · Submission requirements**
+
+1. **FEAT-031** Prepare the teaching-team walkthrough. Share the public URL, private demo credentials, and direct links for Student, Host workspace, and Review. Pick a labeled Commons-hosted event with an available RSVP and a working official next step. Confirm the RSVP persists in My Events after reload, then walk through host reach and the Review queue.
+2. **FEAT-024 / FIX-001 rollout** Verify academic preferences persist and reviewer access works on the deployed app. Reconcile the stale rollout note with the brief's record that both migrations were applied on Dec 10.
+3. **FIX-003** Correct the blanket speaker-verification and training claim on event pages. Show those claims only when supported by a verification record. Otherwise show the verified organization's status and the speaker's stated affiliation. Describe the student verification and counselor flow the app actually enforces.
+4. **FEAT-029** Support Rose's paid-pilot outreach to Yale Y-IEEE, Yale Q&A, University at Buffalo APO, and the UC San Diego Filipinx club. Keep Stanford pending. Expand the host scrape after the payment and walkthrough are covered.
+
+**P2 · Follow-up after the walkthrough**
+
+1. **FEAT-027** Review the sample catalog after confirming the grader walkthrough. Retain labeled fixtures needed for RSVP, host reach, and Review. Remove unused samples once replacement events and grader links are verified.
+2. **FEAT-032** Simplify the Student view and For hosts toggle. Preserve a clear route to Host preview for reviewers.
+3. **FEAT-026** Hide the advance-question form in host view and confirm the student question flow still works.
+4. **FEAT-018** Enable leaked-password protection and check demo sign-ins afterward.
+5. **FEAT-024 retagging** Prepare a separate reviewed event and host batch with exact before-and-after values and a rollback script. [Retagging plan](../../sdlc/feat-024-onboarding-interests.md#retagging-runbook)
+
+**P1 · Defer until submission requirements are covered**
+
+1. **FEAT-019** Let students view or withdraw their host suggestions and let reviewers reopen skipped suggestions.
+2. **FEAT-028** Source photos for existing groups.
+3. **FEAT-007** Add self-service password reset. Use team-assisted resets for the demo.
 
 **Additional Identified Tasks**
+
+* **FEAT-031 (Jake, P3)** Teaching-team walkthrough and access.
+* **FIX-003 (Jake, P3)** Accurate event and student verification copy.
+
 ## Done
 
 * **FIX-002** Filtered explicit stage mismatches from both personalized lists as a follow-up to FEAT-024. [Fix plan and UML](../../sdlc/fix-002-recommendation-stage.md)
