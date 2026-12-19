@@ -3,7 +3,7 @@
 Commons is a free, verified feed of live college-guidance events for high-school juniors and seniors applying to selective colleges without much support around them. Students never pay; organizations do. Built by Figma Chi for Yale's product management course, December 2026.
 
 - **Live site:** [pm-2026-explorations.vercel.app](https://pm-2026-explorations.vercel.app/). Every push to `main` deploys within a minute.
-- **Contact:** [commons.team.mail@gmail.com](mailto:commons.team.mail@gmail.com). It's the site contact, the Zelle recipient and the invite sender.
+- **Contact:** [commons.team.mail@gmail.com](mailto:commons.team.mail@gmail.com). It's the site contact and the invite sender.
 - **Team handbook:** [`mvp/jellyboston_docs/final_brief_v0.md`](mvp/jellyboston_docs/final_brief_v0.md) has status, the task list, the changelog and how to work on the app safely. Read it before changing anything.
 - **Logins for graders:** [`mvp/jellyboston_docs/walkthrough_logins.md`](mvp/jellyboston_docs/walkthrough_logins.md).
 - **How the MVP compares with the roadmap:** [`sdlc/feat-030-mvp-reconciliation.md`](sdlc/feat-030-mvp-reconciliation.md).
@@ -26,15 +26,14 @@ Commons is a free, verified feed of live college-guidance events for high-school
 - Edit time, links, recap and tags, or cancel.
 - See reach as totals only: RSVPs, % new to the host, next-step clicks.
 - Refer other hosts.
-- Join the **$25 spring pilot**, paid by Zelle, or request the $2,000/yr Partner plan. Either unlocks the cross-event Partner report.
+- Request the $2,000/yr Partner plan, which unlocks the cross-event Partner report. Hosts pay by Zelle to the team's phone number, shown on the Plan page (placeholder `[1234567890]` until `ZELLE.phone` in `app.js` is set). The site connects to no payment service.
 
 **Commons team** (`#/admin`)
 
 - Approve organizations, events, students and questions.
 - Email a student's counselor to confirm enrollment.
 - Send host invites.
-- Record Zelle payments and track progress toward the $100 goal, with a CSV export.
-- Turn plans on.
+- Turn the Partner plan on once the Zelle payment arrives.
 - Open a read-only host preview.
 
 ## How it's built
@@ -54,7 +53,7 @@ Plain HTML, CSS and JavaScript, with no framework and no build step. The browser
 | `supabase/migrations/` | Every schema change, in order. Applied to the live project by hand or with the Supabase MCP. |
 | `supabase/functions/invite-host/` | Edge function that emails host invites (Gmail SMTP or Resend) |
 | `supabase/rollbacks/` | Scripts to unpublish imported batches |
-| `tests/` | Browser test suite (95 checks) and notes on database tests |
+| `tests/` | Browser test suite (94 checks) and notes on database tests |
 | `sdlc/` | Plans and checks for individual features and fixes |
 
 ## Run it locally
