@@ -283,9 +283,12 @@ window.startCommons = function () {
   ];
   const ROLE_OF = (p) => p.startsWith("/host") ? "org" : null;
 
+  // FEAT-016: one public contact address for students, hosts and partners (also the Zelle recipient and invite sender).
+  const TEAM_EMAIL = "commons.team.mail@gmail.com";
+  const siteFoot = () => `<footer class="site-foot"><span>Commons · a student pilot built at Yale</span><span>Questions, partnerships or a host to recommend: <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a></span></footer>`;
   function render() {
     const path = (location.hash || "#/").slice(1).split("?")[0] || "/";
-    if (path === "/" && !API.user && window.CommonsLanding) { $("#app").innerHTML = window.CommonsLanding(); window.scrollTo(0, 0); return; } // theme: signed-out landing (theme/landing.js)
+    if (path === "/" && !API.user && window.CommonsLanding) { $("#app").innerHTML = window.CommonsLanding() + siteFoot(); window.scrollTo(0, 0); return; } // theme: signed-out landing (theme/landing.js)
     const forced = ROLE_OF(path); if (forced) S.role = forced;
     else if (isReviewer() || (S.role !== "student" && !/^\/(event|calendar)\//.test(path) && path !== "/")) S.role = "student";
     let html = `<div class="empty">Page not found. <a class="link" href="${HOME[S.role]}">Go home</a></div>`;
@@ -294,7 +297,7 @@ window.startCommons = function () {
     } else {
       for (const [re, fn] of routes) { const m = path.match(re); if (m) { html = fn(...m.slice(1)); break; } }
     }
-    $("#app").innerHTML = topbar(path) + `<main>${html}</main>`;
+    $("#app").innerHTML = topbar(path) + `<main>${html}</main>` + siteFoot();
     document.querySelectorAll(".icon-btn[title]").forEach(el=>el.dataset.tooltip=el.title);
     const info = $(".exploration-info");
     if (info) {
@@ -401,7 +404,7 @@ window.startCommons = function () {
 
   // ---------- DISCOVER ----------
   function filteredEvents(now) {
-    let list = EVENTS.filter((e) => e.status === "published" && endTime(e) > now);
+    let list = EVENTS.filter((e) => e.status === "published" && !e.cancelled && endTime(e) > now);
     if (S.search) list = list.filter(e => [e.title, TOPICS[e.topic].label, calById(e.cal).name, e.type, ...tagLabels(e, "decisions"), ...tagLabels(e, "identities"), ...tagLabels(e, "interests")].join(" ").toLowerCase().includes(S.search.toLowerCase()));
     ["decisions", "identities", "interests"].forEach((cat) => { if (S[cat] !== "all") list = list.filter((e) => (e[cat] || []).includes(S[cat])); });
     if (S.stage !== "all") list = list.filter((e) => (e.tags || []).includes(S.stage));
@@ -422,7 +425,7 @@ window.startCommons = function () {
 
   function miniCal() {
     const [y, m] = S.calMonth; const first = new Date(y, m, 1); const start = first.getDay(); const days = new Date(y, m + 1, 0).getDate();
-    const evDays = new Set(EVENTS.filter((e) => e.status === "published" && !e.past && e.start[0] === y && e.start[1] === m).map((e) => e.start[2]));
+    const evDays = new Set(EVENTS.filter((e) => e.status === "published" && !e.cancelled && !e.past && e.start[0] === y && e.start[1] === m).map((e) => e.start[2]));
     let cells = ""; let i = 0;
     for (let k = 0; k < start; k++, i++) cells += "<td></td>";
     for (let dd = 1; dd <= days; dd++, i++) {
@@ -599,7 +602,9 @@ ${esc(draft.text)}</textarea>
     const going = S.registered.has(e.id); const isHost = S.role !== "student";
     const hasSummary = e.past && Boolean(e.summary?.length);
     let reg;
-    if (e.past) {
+    if (e.cancelled) {
+      reg = `<div class="reg"><div class="reg-head" style="background:var(--amber-bg, #fff4e0);color:var(--amber, #8a5a00)">${ic("flag")} Cancelled by the host</div><div class="reg-body stack-s"><p class="small ink2">${e.cancelNote ? esc(e.cancelNote) : "This session won't happen as planned."}</p><p class="small muted">${going ? "Your RSVP is kept so you can see updates here." : "It no longer takes RSVPs."} <a class="link" href="#/discover">Find another event</a></p></div></div>`;
+    } else if (e.past) {
       const heading = e.recordingUrl ? "Recording available" : hasSummary ? "Summary available" : "Past event";
       const recording = e.recordingUrl
         ? `<a class="btn primary block" href="${esc(e.recordingUrl)}" target="_blank" rel="noopener noreferrer">${ic("play")}Watch recording ${ic("ext")}</a>`
@@ -660,8 +665,8 @@ ${esc(draft.text)}</textarea>
   function calendarPage(id) {
     const c = calById(id); if (!c) return `<div class="empty">Not found.</div>`;
     const [bg, fg, ac] = TONES[c.tone] || TONES.ink;
-    const up = EVENTS.filter((e) => e.cal === id && !e.past && e.status === "published").sort((a, b) => evDate(a) - evDate(b));
-    const past = EVENTS.filter((e) => e.cal === id && e.past && e.status === "published");
+    const up = EVENTS.filter((e) => e.cal === id && !e.past && !e.cancelled && e.status === "published").sort((a, b) => evDate(a) - evDate(b));
+    const past = EVENTS.filter((e) => e.cal === id && e.past && !e.cancelled && e.status === "published");
     const own = !isReviewer() && S.role === "org" && id === ORG.cal && calById(id).status === "verified";
     return `<div class="partner-banner">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div>
       <div class="partner-identity"><div class="partner-avatar">${logo(c,72)}</div><div>${own ? `<a class="btn" href="#/host/create">${ic("plus")}Create event</a>` : S.role === "student" ? `<button class="btn ${S.following.has(id)?'':'primary'}" data-act="follow" data-v="${id}">${ic(S.following.has(id)?'check':'plus')}${S.following.has(id)?'Following':'Follow organization'}</button>` : ''}</div></div>
@@ -690,7 +695,7 @@ ${esc(draft.text)}</textarea>
       const status = p.verification === "verified" ? badge("Student status verified", "shield", "success")
         : p.verification === "rejected" ? badge("Student status could not be verified", "flag", "warning")
         : p.verification === "pending" ? badge("Student verification pending", "clock", "warning") : "";
-      const hostLine = isReviewer() ? `<p class="muted">Commons Reviewer</p><a class="btn" href="#/admin">Open Review</a><a class="btn ghost" href="#/host">Open host preview</a>` : p.role === "host" ? `<p class="muted">Host account${ORG.cal ? " · " + esc(calById(ORG.cal).name) : ""}</p><a class="btn" href="#/host">Go to host workspace</a>` : `${status ? `<div>${status}</div>` : ""}<p class="small muted">You can RSVP and send questions to hosts.${p.verification === "pending" ? " The Commons team reviews student status manually." : ""}</p><a class="btn" href="#/onboarding">Edit your preferences</a>`;
+      const hostLine = isReviewer() ? `<p class="muted">Commons Reviewer</p><a class="btn" href="#/admin">Open Review</a><a class="btn ghost" href="#/host">Open host preview</a>` : p.role === "host" ? `<p class="muted">Host account${ORG.cal ? " · " + esc(calById(ORG.cal).name) : ""}</p><a class="btn" href="#/host">Go to host workspace</a>` : `${status ? `<div>${status}</div>` : ""}<p class="small muted">You can RSVP and send questions to hosts.${p.verification === "pending" ? (/^counselor:/i.test(p.verify_method || "") ? " We emailed your counselor to confirm you're a student, usually within two school days. You can keep using Commons meanwhile." : " The Commons team reviews student status manually, usually within a day.") + ` Questions: <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a>` : ""}</p><a class="btn" href="#/onboarding">Edit your preferences</a>`;
       return `<div class="verification-page"><section class="verification-card stack"><div class="verification-icon">${ic("user")}</div><p class="eyebrow">YOUR ACCOUNT</p><h1>${esc(p.full_name || "Welcome")}</h1><p class="muted">${esc(API.user.email)}</p>${hostLine}${S.verifyAfter ? `<button class="btn primary block" data-act="verifyfinish">Continue to your event</button>` : ""}<button class="btn ghost" data-act="signout">Sign out</button></section></div>`;
     }
     const host = A.role === "host", signup = A.mode === "signup";
@@ -718,6 +723,9 @@ ${esc(draft.text)}</textarea>
   // ---------- PARTNER PLAN ----------
   // Plan status lives in org_plans (private to the org and the Commons team), never on student-facing pages.
   const PARTNER_PRICE = "$2,000 / year";
+  // FEAT-012: the paid spring pilot. Paid by Zelle to the team inbox; the team records it on the Review page.
+  const PILOT = { price: "$25", amount: 25, until: "2027-06-30", untilLabel: "June 30, 2027",
+    includes: ["The full Partner report through June 30, 2027: every event side by side, trends, audience interests and unmet needs, with CSV export", "Hands-on setup: we help you draft, tag and publish your first session", "Hosting stays free, with the same review and verification as every host"] };
   function planFor(orgId) {
     if (!orgId) return null;
     if (!S.plan || S.plan.org_id !== orgId) {
@@ -728,7 +736,7 @@ ${esc(draft.text)}</textarea>
   }
   const isPartner = (p) => p && p.plan === "partner" && (!p.active_until || p.active_until >= new Date().toISOString().slice(0, 10));
   const fmtDate = (d) => new Date(d + (d.length === 10 ? "T12:00:00" : "")).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  function hostPlanLabel() { const p = planFor(ORG.cal); return isPartner(p) ? "Partner (annual)" : "Community (free)"; }
+  function hostPlanLabel() { const p = planFor(ORG.cal); return isPartner(p) ? (p.offer === "pilot" ? "Partner pilot (spring)" : "Partner (annual)") : "Community (free)"; }
   const previewOrganization = () => CALENDARS.find((c) => c.id === "demo-host" && c.demo && c.status === "verified");
   const previewUnavailable = () => '<div class="empty"><h2>Host preview is unavailable</h2><p>The verified Commons Demo College is missing.</p><a class="link" href="#/discover">Back to student view</a></div>';
 
@@ -747,7 +755,7 @@ ${esc(draft.text)}</textarea>
     const cal = preview ? previewOrganization() : calById(ORG.cal);
     if (!cal) return previewUnavailable();
     const mine = EVENTS.filter((e) => e.cal === cal.id);
-    const state=e=>e.pending?['In review','clock','warning']:e.rejected?['Rejected','flag','warning']:e.past?['View reach','chart','neutral']:['Published','check','neutral'];
+    const state=e=>e.cancelled?['Cancelled','flag','warning']:e.pending?['In review','clock','warning']:e.rejected?['Rejected','flag','warning']:e.past?['View reach','chart','neutral']:['Published','check','neutral'];
     const rows=list=>list.map(e=>`<a class="workspace-event" href="#/host/event/${e.id}"><span class="workspace-thumb">${evCover(e)}</span><div><h3>${esc(e.title)}</h3><p class="small muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ} · ${e.going} RSVPs</p></div>${badge(...state(e))}${ic('chevR')}</a>`).join('')||'<p class="muted">No events yet.</p>';
     const upcoming = mine.filter((e) => !e.past);
     return `<div class="page-head">
@@ -833,7 +841,74 @@ ${esc(draft.text)}</textarea>
     const statusBlock = preview ? "" : e.pending?`<section class="card stack"><h2>Submitted. We’ll take it from here.</h2><p class="muted">Hidden from students while Commons reviews the event, its next step, and any sponsor disclosure.</p><div class="status">${[['Submitted','Your event and next step are saved.'],['In review','Commons checks the student experience.'],['Published','Appears in the feed after approval.']].map(([t,d],i)=>`<div class="st ${i===0?'done':i===1?'now':''}"><span class="n">${i===0?ic('check'):''}</span><div><b>${t}</b><p class="small muted">${d}</p></div></div>`).join('')}</div></section>`:e.rejected?`<section class="card"><h2>Rejected</h2><p class="muted">Commons couldn't publish this event. Check the guidelines and submit a new version.</p></section>`:'';
     const reach = !st?'<p class="muted">Loading…</p>':st.error?`<p class="host-error">${esc(st.error)}</p>`:`<div class="cols3">${[['RSVPs',e.demo?e.going:st.rsvps],['New to you',pct(st.new_to_host,st.answered_heard)],['Next-step clicks',st.next_step_clicks]].map(([t,n])=>`<div class="stat"><span class="label">${t}</span><b>${n}</b></div>`).join('')}</div><p class="small muted">“New to you” = students who answered “No” when asked at RSVP whether they had heard of your organization before (${st.answered_heard} answered). Totals only — never individual students.</p>${preview || isPartner(planFor(ORG.cal)) ? `<a class="text-link" href="#/host/report">Compare all your events in the Partner report ${ic("chevR")}</a>` : `<a class="text-link" href="#/host/plan">Compare across events with the Partner plan ${ic("chevR")}</a>`}`;
     const qList = `<section class="card stack"><h3>Questions sent ahead</h3>${qs.length?qs.map(q=>`<div class="card flat"><p>${esc(q.body)}</p><span class="xs muted">${q.status==='approved'?'Reviewed':'Awaiting Commons review'}</span></div>`).join(''):'<p class="small muted">No questions yet.</p>'}</section>`;
-    return `<a class="text-link" href="#/host">${ic('chevL')} ${preview ? "Back to host preview" : "Your events"}</a><div class="page-head"><div><p class="eyebrow">${preview ? "HOST PREVIEW · READ-ONLY" : "EVENT OVERVIEW"}</p><h1>${esc(e.title)}</h1><p class="muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ}</p></div>${badge(e.pending?'In review':e.rejected?'Rejected':e.past?'Completed':'Published',e.pending?'clock':e.rejected?'flag':'check',e.pending||e.rejected?'warning':'success')}</div><div class="grid2"><div class="stack">${statusBlock}<section class="card stack"><h2>${preview ? "Event reach" : "Your event's reach"}</h2>${reach}${previewLinkLabel?`<a class="text-link" href="#/event/${e.id}">${previewLinkLabel} ${ic('chevR')}</a>`:''}</section>${qList}</div><aside class="stack"><section class="card stack"><p class="eyebrow">NEXT STEP FOR STUDENTS</p>${e.nextStep?`<h3>${esc(e.nextStep.title)}</h3><p class="small host-url">${esc(e.nextStep.url)}</p>`:'<p class="small muted">None</p>'}</section>${preview ? "" : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Per-event reach is free. Partner adds reporting across events.</p><a class="text-link" href="#/host/plan">View plan ${ic('chevR')}</a></section>`}</aside></div>`;
+    return `<a class="text-link" href="#/host">${ic('chevL')} ${preview ? "Back to host preview" : "Your events"}</a><div class="page-head"><div><p class="eyebrow">${preview ? "HOST PREVIEW · READ-ONLY" : "EVENT OVERVIEW"}</p><h1>${esc(e.title)}</h1><p class="muted">${fmtDay(evDate(e))} · ${fmtTime(evDate(e))} ${TZ}</p></div>${badge(e.cancelled?'Cancelled':e.pending?'In review':e.rejected?'Rejected':e.past?'Completed':'Published',e.pending?'clock':e.rejected||e.cancelled?'flag':'check',e.pending||e.rejected||e.cancelled?'warning':'success')}</div><div class="grid2"><div class="stack">${statusBlock}${preview ? '' : manageEventCard(e)}<section class="card stack"><h2>${preview ? "Event reach" : "Your event's reach"}</h2>${reach}${previewLinkLabel?`<a class="text-link" href="#/event/${e.id}">${previewLinkLabel} ${ic('chevR')}</a>`:''}</section>${qList}</div><aside class="stack"><section class="card stack"><p class="eyebrow">NEXT STEP FOR STUDENTS</p>${e.nextStep?`<h3>${esc(e.nextStep.title)}</h3><p class="small host-url">${esc(e.nextStep.url)}</p>`:'<p class="small muted">None</p>'}</section>${preview ? "" : `<section class="card stack"><p class="eyebrow">YOUR PLAN</p><h3>${hostPlanLabel()}</h3><p class="small muted">Per-event reach is free. Partner adds reporting across events.</p><a class="text-link" href="#/host/plan">View plan ${ic('chevR')}</a></section>`}</aside></div>`;
+  }
+
+  // FEAT-006: host edits logistics (no re-review) and cancels. Title, description, speakers, next step and sponsor go through the team.
+  function manageEventCard(e) {
+    if (e.rejected) return "";
+    if (e.cancelled) return `<section class="card stack"><p class="eyebrow">CANCELLED</p><p class="small">${e.cancelNote ? esc(e.cancelNote) : "You cancelled this event."}</p><p class="small muted">Students who RSVP'd see a cancelled notice on the event page. It's out of the feed and takes no new RSVPs. To run it again, create a new event.</p></section>`;
+    const join = e.past ? "" : `<li>${e.joinUrl ? `Join link: <span class="host-url">${esc(e.joinUrl)}</span>` : "<b>No join link yet.</b> Students see “the host adds the join link here before the event.”"}</li>`;
+    const after = e.past ? `<li>${e.recordingUrl ? `Recording: <span class="host-url">${esc(e.recordingUrl)}</span>` : "No recording link yet."}</li><li>${e.summary?.length ? `Summary: ${e.summary.length} point${e.summary.length === 1 ? "" : "s"}` : "No summary yet."}</li>` : "";
+    return `<section class="card stack"><div class="row between"><h2>Manage event</h2><div class="row"><button class="btn sm" data-act="evedit" data-v="${esc(e.id)}">${ic("edit")}Edit details</button>${e.past ? "" : `<button class="btn sm ghost" data-act="evcancel" data-v="${esc(e.id)}">Cancel event</button>`}</div></div><ul class="small stack-s" style="margin:0;padding-left:18px">${join}${after}</ul><p class="xs muted">Time, length, links, recap and tags update right away. To change the title, description, speakers or next step, email <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a> so we can review it.</p></section>`;
+  }
+  function eventEditModal(e) {
+    const d = evDate(e), pad = (n) => String(n).padStart(2, "0");
+    const local = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const checks = (name, options, on) => `<div class="chips" style="flex-wrap:wrap">${Object.entries(options).map(([k, l]) => `<label class="chip ${on.includes(k) ? "on" : ""}" style="cursor:pointer"><input type="checkbox" name="${name}" value="${esc(k)}" ${on.includes(k) ? "checked" : ""} style="margin-right:6px">${esc(l)}</label>`).join("")}</div>`;
+    modal(`<form class="stack" id="evEditForm" data-id="${esc(e.id)}" novalidate><div class="row between"><p class="eyebrow">EDIT EVENT</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>${esc(e.title)}</h2>
+      <div class="cols2"><label class="field"><span>Starts (${TZ})</span><input class="input" id="eeStart" type="datetime-local" value="${local}"></label><label class="field"><span>Length (minutes)</span><input class="input" id="eeMins" type="number" min="15" max="480" step="5" value="${e.mins}"></label></div>
+      <label class="field"><span>Join link <span class="muted">· shown to students who RSVP'd</span></span><input class="input" id="eeJoin" type="url" placeholder="https://zoom.us/j/…" value="${esc(e.joinUrl || "")}"></label>
+      <label class="field"><span>Recording link <span class="muted">· after the event</span></span><input class="input" id="eeRec" type="url" placeholder="https://…" value="${esc(e.recordingUrl || "")}"></label>
+      <label class="field"><span>Summary <span class="muted">· one takeaway per line, up to 5</span></span><textarea class="input" id="eeSummary" rows="4" placeholder="What should students who missed it know?">${esc((e.summary || []).join("\n"))}</textarea></label>
+      <div class="field"><span>Audience</span>${checks("eeAud", STAGES, e.audience?.length ? e.audience : ["junior", "senior"])}</div>
+      ${["decisions", "identities", "interests"].map((cat) => `<div class="field"><span>${EVENT_TAGS[cat].label} <span class="muted">· ${esc(EVENT_TAGS[cat].hint)}</span></span>${checks("ee_" + cat, EVENT_TAGS[cat].options, e[cat] || [])}</div>`).join("")}
+      <p class="error-text" id="eeErr" role="alert"></p>
+      <div class="row"><button class="btn primary" type="submit" id="eeSave">Save changes</button><button class="btn ghost" type="button" data-act="closemodal">Close</button></div></form>`);
+  }
+  async function saveEventEdit(form) {
+    const e = evById(form.dataset.id), err = $("#eeErr"), btn = $("#eeSave");
+    const val = (id) => ($("#" + id)?.value || "").trim();
+    const picked = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((x) => x.value);
+    const start = val("eeStart"), mins = Number(val("eeMins")), joinUrl = val("eeJoin"), recordingUrl = val("eeRec");
+    const summary = val("eeSummary").split("\n").map((s) => s.trim()).filter(Boolean);
+    const audience = picked("eeAud");
+    err.textContent = "";
+    if (!start || isNaN(new Date(start))) { err.textContent = "Pick a date and time."; return; }
+    if (!(mins >= 15 && mins <= 480)) { err.textContent = "Length must be 15 to 480 minutes."; return; }
+    if (joinUrl && !/^https:\/\//i.test(joinUrl)) { err.textContent = "Join link must start with https://"; return; }
+    if (recordingUrl && !/^https:\/\//i.test(recordingUrl)) { err.textContent = "Recording link must start with https://"; return; }
+    if (summary.length > 5 || summary.some((s) => s.length > 300)) { err.textContent = "Summary: up to 5 lines of 300 characters."; return; }
+    if (!audience.length) { err.textContent = "Pick at least one audience."; return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      await API.updateEvent(e.id, { startsAt: new Date(start).toISOString(), mins, joinUrl, recordingUrl, summary, audience,
+        decisions: picked("ee_decisions"), identities: picked("ee_identities"), interests: picked("ee_interests"), regions: e.regions || [] });
+      closeModal(); toast("Event updated"); rerender();
+    } catch (x) { err.textContent = x.message || "Couldn't save."; btn.disabled = false; btn.textContent = "Save changes"; }
+  }
+  function cancelEventModal(e) {
+    modal(`<form class="stack" id="evCancelForm" data-id="${esc(e.id)}" novalidate><div class="row between"><p class="eyebrow">CANCEL EVENT</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>Cancel “${esc(e.title)}”?</h2>
+      <p class="small muted">${e.going} student${e.going === 1 ? "" : "s"} RSVP'd. They'll see a cancelled notice on the event page; it leaves the feed and takes no new RSVPs. This can't be undone.</p>
+      <label class="field"><span>Note to students <span class="muted">· optional</span></span><input class="input" id="ecNote" maxlength="300" placeholder="e.g. Our speaker is sick. We'll repost a new date soon."></label>
+      <p class="error-text" id="ecErr" role="alert"></p>
+      <div class="row"><button class="btn primary" type="submit" id="ecSave">Cancel event</button><button class="btn ghost" type="button" data-act="closemodal">Keep it</button></div></form>`);
+  }
+  async function saveEventCancel(form) {
+    const btn = $("#ecSave"); btn.disabled = true; btn.textContent = "Cancelling…";
+    try { await API.cancelEvent(form.dataset.id, ($("#ecNote")?.value || "").trim()); closeModal(); toast("Event cancelled"); rerender(); }
+    catch (x) { $("#ecErr").textContent = x.message || "Couldn't cancel."; btn.disabled = false; btn.textContent = "Cancel event"; }
+  }
+
+  // FEAT-008: counselor confirmation is handled by whoever is on review duty from the team inbox.
+  // The email asks the counselor to confirm enrollment only; nothing about the student's background is shared.
+  function counselorLink(s) {
+    const m = /^counselor:\s*(\S+@\S+)$/i.exec(s.method || "");
+    if (!m) return "";
+    const who = s.name || "a student", school = s.school ? ` at ${s.school}` : "";
+    const subject = `Quick enrollment check for ${who}`;
+    const body = `Hi,\n\n${who} signed up for Commons, a free college-guidance events feed for high-school juniors and seniors built by a team of Yale students, and listed you as their school counselor.\n\nCould you reply to confirm they're currently a student${school}? A one-line "yes" is plenty. We don't need any other information.\n\nThank you,\nThe Commons team\n${TEAM_EMAIL}`;
+    return `<div class="row"><a class="btn sm" href="mailto:${encodeURIComponent(m[1])}?cc=${encodeURIComponent(TEAM_EMAIL)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}">${ic("inbox")}Email counselor</a><span class="xs muted">Approve once they reply from a school address.</span></div>`;
   }
 
   // ---------- ADMIN (Commons team review) ----------
@@ -848,12 +923,53 @@ ${esc(draft.text)}</textarea>
     return `<div class="page-head"><div><p class="eyebrow">COMMONS TEAM</p><h1>Review queue</h1><p class="muted">Approve organizations, events, students, and advance questions.</p></div><button class="btn" data-act="adminreload">Refresh</button></div><div class="stack">
       ${sec('Organizations', Q.orgs, o => `<div class="card flat stack-s"><b>${esc(o.name)}</b><span class="small muted">${esc(o.kind || '')} · domain ${esc(o.domain)} · applied as ${esc(o.email || '')}${o.website ? ' · ' + esc(o.website) : ''}</span>${btns('org', o.id, 'verified', 'rejected')}</div>`)}
       ${sec('Events', Q.events, e => `<div class="card flat stack-s"><b>${esc(e.title)}</b><span class="small muted">${esc(e.org)} · ${new Date(e.starts_at).toLocaleString()} · next step ${esc(e.next_step_url || 'none')}${e.sponsored ? ' · sponsored by ' + esc(e.sponsor) : ''}</span>${btns('event', e.id, 'published', 'rejected')}</div>`)}
-      ${sec('Students', Q.students, s => `<div class="card flat stack-s"><b>${esc(s.name || s.email)}</b><span class="small muted">${esc(s.email)}${s.school ? ' · ' + esc(s.school) : ''}${s.method ? ' · ' + esc(s.method) : ''}</span>${btns('student', s.id, 'verified', 'rejected')}</div>`)}
-      ${sec('Partner plan requests', Q.plans || [], r => `<div class="card flat stack-s"><div class="row between"><b>${esc(r.org)}</b><span class="xs muted">${esc(new Date(r.requested_at).toLocaleDateString())}</span></div><span class="small muted">${esc(r.kind || r.type || "")} · ${PARTNER_PRICE} · invoice outside the app</span>${r.note ? `<p class="small">“${esc(r.note)}”</p>` : ""}<div class="row"><button class="btn sm primary" data-act="setplan" data-v="${esc(r.org_id)}" data-d="partner">Activate for 1 year</button><button class="btn sm ghost" data-act="setplan" data-v="${esc(r.org_id)}" data-d="community">Decline</button></div></div>`)}
+      ${sec('Students', Q.students, s => `<div class="card flat stack-s"><b>${esc(s.name || s.email)}</b><span class="small muted">${esc(s.email)}${s.school ? ' · ' + esc(s.school) : ''}${s.method ? ' · ' + esc(s.method) : ''}</span>${counselorLink(s)}${btns('student', s.id, 'verified', 'rejected')}</div>`)}
+      ${sec('Partner plan requests', Q.plans || [], r => `<div class="card flat stack-s"><div class="row between"><b>${esc(r.org)}</b><span class="xs muted">${esc(new Date(r.requested_at).toLocaleDateString())}</span></div><span class="small muted">${esc(r.kind || r.type || "")} · ${r.offer === "pilot" ? `Spring pilot · ${PILOT.price} by Zelle` : `${PARTNER_PRICE} · invoice outside the app`}${r.email ? ` · ${esc(r.email)}` : ""}</span>${r.note && r.note !== "Spring pilot" ? `<p class="small">“${esc(r.note)}”</p>` : ""}<div class="row">${r.offer === "pilot" ? `<button class="btn sm primary" data-act="paymodal" data-v="${esc(r.org_id)}" data-d="${esc(r.org)}">Record Zelle payment</button>` : `<button class="btn sm primary" data-act="setplan" data-v="${esc(r.org_id)}" data-d="partner">Activate for 1 year</button>`}<button class="btn sm ghost" data-act="setplan" data-v="${esc(r.org_id)}" data-d="community">Decline</button></div></div>`)}
+      ${paymentsSection()}
       ${sec('Questions', Q.questions, q => `<div class="card flat stack-s"><p>${esc(q.body)}</p><span class="small muted">${esc(q.event)}</span>${btns('question', q.id, 'approved', 'rejected')}</div>`)}
       ${suggestionsSection()}
     </div>`;
   }
+  // ---------- PAYMENTS (FEAT-012) ----------
+  function paymentsSection() {
+    if (!S.payments) { S.payments = "loading"; API.payments().then((r) => { S.payments = r; rerender(); }).catch((err) => { S.payments = { error: err.message }; rerender(); }); }
+    const L = S.payments;
+    if (L === "loading") return '<section class="card stack"><h2>Payments</h2><p class="small muted">Loading…</p></section>';
+    if (L.error) return `<section class="card stack"><h2>Payments</h2><p class="small muted">${esc(L.error)}</p></section>`;
+    const total = L.reduce((t, x) => t + Number(x.amount), 0);
+    const goal = 100, pct = Math.min(100, Math.round((total * 100) / goal));
+    return `<section class="card stack"><div class="row between"><h2>Payments · $${total.toFixed(2).replace(/\.00$/, "")} received</h2><div class="row"><button class="btn sm" data-act="paycsv">${ic("download")}CSV</button><button class="btn sm primary" data-act="paymodal">Record a payment</button></div></div>
+      <p class="small muted">Zelle to ${TEAM_EMAIL}. Course goal: $${goal} from real hosts by Dec 21 (not teammates, friends or family).</p>
+      <div class="hbar" title="$${total} of $${goal}"><span class="hbar-label">Toward $${goal}</span><span class="hbar-track"><span class="hbar-fill" style="width:${Math.max(2, pct)}%"></span></span><span class="hbar-n">${pct}%</span></div>
+      ${L.length ? `<div class="report-table-wrap"><table class="report-table"><thead><tr><th scope="col">Received</th><th scope="col">Payer</th><th scope="col">Organization</th><th scope="col" class="num">Amount</th><th scope="col"></th></tr></thead><tbody>${L.map((x) => `<tr><td>${esc(fmtDate(x.received_on))}</td><th scope="row">${esc(x.payer_name)}${x.note ? `<span class="xs muted"> · ${esc(x.note)}</span>` : ""}</th><td>${esc((x.org_id && CALENDARS.find((c) => c.id === x.org_id)?.name) || x.payer_org || "—")}</td><td class="num">$${Number(x.amount).toFixed(2)}</td><td class="num"><button class="btn sm ghost" data-act="paydelete" data-v="${x.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>` : '<p class="small muted">No payments recorded yet.</p>'}</section>`;
+  }
+  function confirmDelete(el) { if (el.dataset.confirm) return true; el.dataset.confirm = "1"; el.textContent = "Click again to remove"; return false; }
+  function paymentModal(orgId, orgName) {
+    const orgs = CALENDARS.filter((c) => c.id !== "commons").sort((a, b) => a.name.localeCompare(b.name));
+    modal(`<form class="stack" id="payForm" novalidate><div class="row between"><p class="eyebrow">RECORD A PAYMENT</p><button type="button" class="modal-x" data-act="closemodal" aria-label="Close">${ic("x")}</button></div><h2>${orgName ? esc(orgName) : "Zelle payment received"}</h2>
+      <p class="small muted">Record only money that has arrived. Payments must come from real hosts, not teammates, friends or family.</p>
+      ${orgId ? `<input type="hidden" id="payOrg" value="${esc(orgId)}">` : `<label class="field"><span>Organization on Commons <span class="muted">· optional</span></span><select class="input" id="payOrg"><option value="">Not on Commons yet</option>${orgs.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label><label class="field"><span>Organization name if not listed</span><input class="input" id="payPayerOrg" maxlength="160" placeholder="e.g. Yale Y-IEEE"></label>`}
+      <label class="field"><span>Who paid (name on the Zelle payment)</span><input class="input" id="payName" maxlength="120" autocomplete="off"></label>
+      <div class="cols2"><label class="field"><span>Amount ($)</span><input class="input" id="payAmount" type="number" min="1" step="0.01" value="${PILOT.amount}"></label><label class="field"><span>Received on</span><input class="input" id="payDate" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
+      <label class="field"><span>Note <span class="muted">· optional</span></span><input class="input" id="payNote" maxlength="500" placeholder="e.g. Zelle memo, what they said about the offer"></label>
+      <label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="payActivate" ${orgId ? "checked" : ""} style="flex:none;margin-top:2px"> <span>Turn on the spring pilot for this organization (Partner report through ${PILOT.untilLabel})</span></label>
+      <p class="error-text" id="payErr" role="alert"></p>
+      <div class="row"><button class="btn primary" type="submit" id="paySend">Save payment</button><button class="btn ghost" type="button" data-act="closemodal">Cancel</button></div></form>`);
+    $("#payName").focus();
+  }
+  async function savePayment() {
+    const v = (id) => ($("#" + id)?.value || "").trim(), err = $("#payErr"), btn = $("#paySend");
+    const p = { org: v("payOrg"), payerOrg: v("payPayerOrg"), payer: v("payName"), amount: Number(v("payAmount")), date: v("payDate"), note: v("payNote"), activate: $("#payActivate")?.checked };
+    err.textContent = "";
+    if (p.payer.length < 2) { err.textContent = "Add the payer's name."; return; }
+    if (!(p.amount > 0)) { err.textContent = "Add the amount received."; return; }
+    if (!p.org && !p.payerOrg) { err.textContent = "Pick the organization or type its name."; return; }
+    if (p.activate && !p.org) { err.textContent = "Pick the organization on Commons to turn the pilot on."; return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    try { await API.recordPayment(p); closeModal(); S.payments = null; S.adminQ = null; toast(p.activate ? "Payment saved and pilot turned on" : "Payment saved"); rerender(); }
+    catch (e) { err.textContent = e.message || "Couldn't save."; btn.disabled = false; btn.textContent = "Save payment"; }
+  }
+
   function suggestionsSection() {
     if (!S.adminSugg) { S.adminSugg = "loading"; API.hostSuggestions().then(r => { S.adminSugg = r; rerender(); }).catch(err => { S.adminSugg = { error: err.message }; rerender(); }); }
     const L = S.adminSugg;
@@ -863,7 +979,7 @@ ${esc(draft.text)}</textarea>
     const open = L.filter(x => x.status === "queued" || x.status === "failed").length;
     const row = (x) => {
       const referrer = x.referrer_role === "host" ? (calById(x.referrer_org)?.name || "A host on Commons") : null;
-      const mail = `mailto:${encodeURIComponent(x.contact_email)}?subject=${encodeURIComponent(inviteSubject(x.org_name, referrer))}&body=${encodeURIComponent(inviteText(x.org_name, x.contact_name, referrer))}`;
+      const mail = `mailto:${encodeURIComponent(x.contact_email)}?cc=${encodeURIComponent(TEAM_EMAIL)}&subject=${encodeURIComponent(inviteSubject(x.org_name, referrer))}&body=${encodeURIComponent(inviteText(x.org_name, x.contact_name, referrer))}`;
       const actions = x.status === "queued" || x.status === "failed" ? `<div class="row"><button class="btn sm primary" data-act="sgsend" data-v="${esc(x.id)}">Send invite</button><a class="btn sm" href="${esc(mail)}">Email it myself</a><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="emailed">Mark emailed</button><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="skipped">Skip</button></div>` : "";
       return `<div class="card flat stack-s"><div class="row between"><b>${esc(x.org_name)}</b>${badge(x.status, x.status === "emailed" ? "check" : "clock", tone[x.status] || "neutral")}</div><span class="small muted">${referrer ? "Referred by " + esc(referrer) : "Student suggestion"} · ${x.contact_name ? esc(x.contact_name) + " · " : ""}${esc(x.contact_email)}${x.website ? " · " + esc(x.website) : ""} · ${new Date(x.created_at).toLocaleDateString()}${x.emailed_at ? " · emailed " + new Date(x.emailed_at).toLocaleDateString() : ""}</span>${x.note ? `<p class="small">“${esc(x.note)}”</p>` : ""}${x.error ? `<p class="small error-text">${esc(x.error)}</p>` : ""}${actions}</div>`;
     };
@@ -874,14 +990,24 @@ ${esc(draft.text)}</textarea>
     const p = planFor(ORG.cal);
     if (!p) return '<div class="empty">Loading your plan…</div>';
     const partner = isPartner(p), requested = !partner && p.requested_at;
-    const partnerAction = partner
+    const pilotActive = partner && p.offer === "pilot", pilotRequested = requested && p.offer === "pilot";
+    const orgName = calById(ORG.cal)?.name || "your organization";
+    const zelle = `<div class="pay-box stack-s"><b>Pay ${PILOT.price} by Zelle</b><ol class="small" style="margin:0;padding-left:18px"><li>In your bank's app, open Zelle and send <b>${PILOT.price}</b> to <b>${TEAM_EMAIL}</b>.</li><li>In the memo, write <b>${esc(orgName)} spring pilot</b>.</li><li>We turn the pilot on once it arrives, usually within a day, and email you a receipt.</li></ol><p class="xs muted">Questions? Email <a class="link" href="mailto:${TEAM_EMAIL}">${TEAM_EMAIL}</a>.</p></div>`;
+    const pilotAction = pilotActive
+      ? `${badge("Pilot active", "check", "success")}<p class="small muted">Through ${esc(fmtDate(p.active_until))}.</p><a class="btn primary" href="#/host/report">${ic("chart")}Open Partner report</a>`
+      : partner ? `<p class="small muted">Included in your Partner plan.</p>`
+      : pilotRequested ? `${badge("Pilot requested", "clock", "warning")}${zelle}`
+      : `<button class="btn primary" data-act="pilotreq">Join the spring pilot · ${PILOT.price}</button><p class="xs muted">You'll see how to pay by Zelle next. Nothing is charged in the app.</p>`;
+    const pilotCard = `<section class="card stack" style="margin-top:24px"><p class="eyebrow">SPRING PILOT · ${PILOT.price} · THROUGH ${PILOT.untilLabel.toUpperCase()}</p><h2>Try Partner for the spring.</h2><p>For organizations joining our first student pilot. One payment, no renewal.</p><ul class="plan-features">${PILOT.includes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${pilotAction}</section>`;
+    const partnerAction = pilotActive ? `<p class="small muted">Your spring pilot includes the Partner report. The annual plan starts after the pilot.</p>` : partner
       ? `${badge("Current plan", "check", "success")}<p class="small muted">Active until ${esc(fmtDate(p.active_until))}.</p><a class="btn primary" href="#/host/report">${ic("chart")}Open Partner report</a>`
       : requested
-        ? `${badge("Request received", "clock", "warning")}<p class="small muted">Sent ${esc(fmtDate(p.requested_at))}. The Commons team will follow up by email with an invoice and turn the plan on. Nothing is charged in the app.</p>`
+        ? (pilotRequested ? `<p class="small muted">You asked for the spring pilot below.</p>` : `${badge("Request received", "clock", "warning")}<p class="small muted">Sent ${esc(fmtDate(p.requested_at))}. The Commons team will email you from ${TEAM_EMAIL} to set up payment and turn the plan on. Nothing is charged in the app.</p>`)
         : `<label class="field"><span>Anything we should know? <span class="muted">· optional</span></span><textarea class="input" id="partnerNote" rows="2" maxlength="500" placeholder="e.g. We run 6 info sessions a year and want to compare them">${esc(S.partnerNote)}</textarea></label><button class="btn primary" data-act="partnerreq">Request Partner plan</button><p class="small muted">No payment in the app. We confirm pricing and send an invoice before anything changes.</p>`;
     return `<div class="page-head"><div><p class="eyebrow">HOST WORKSPACE</p><h1>A plan for your organization.</h1><p class="muted">Host freely. Pay for deeper reporting when you need it.</p></div><span class="pill outline">${hostPlanLabel()}</span></div>
     <div class="cols2"><section class="card stack"><p class="eyebrow">COMMUNITY · FREE</p><h2>Free hosting</h2><p>For verified colleges, nonprofits, and community organizations.</p><ul class="plan-features"><li>Unlimited event listings and next steps</li><li>Per-event reach: RSVPs, new-to-you rate, next-step clicks, questions</li><li>Recordings and summaries for students</li><li>The same verification and event review</li></ul>${partner ? "" : badge("Current plan", "check", "success")}</section>
     <section class="card stack"><p class="eyebrow">PARTNER · ${PARTNER_PRICE.toUpperCase()}</p><h2>Understand your impact.</h2><p>For organizations running an ongoing college-access program. One organization, billed yearly.</p><ul class="plan-features"><li>Everything in Community</li><li><b>Outreach effectiveness:</b> every event side by side, with reach, new-to-you rate and next-step click-through</li><li><b>Engagement trends:</b> RSVPs by month and returning students</li><li><b>Audience interests:</b> application stage, region, topics and academic interests of your attendees</li><li><b>Unmet needs:</b> what students on Commons want vs. what's scheduled</li><li>CSV export of your event comparison</li></ul><p class="small muted">Totals only, never individual students. Groups under 5 are hidden, and students' identity answers (first-gen, financial need, communities) are never included.</p>${partnerAction}</section></div>
+    ${pilotCard}
     <section class="card stack" style="margin-top:24px"><h2>Sponsorship is separate.</h2><p>Optional, clearly labeled placements are purchased per campaign. They do not change recommendation ranking or buy faster review.</p><p class="small muted">The Partner plan is never shown to students and is not a trust badge. Every event is reviewed the same way on either plan.</p></section>`;
   }
 
@@ -1088,6 +1214,9 @@ ${esc(draft.text)}</textarea>
   document.addEventListener("submit", (ev) => {
     const form = ev.target;
     if (form.id === "suggestForm") { ev.preventDefault(); sendSuggestion(); return; }
+    if (form.id === "payForm") { ev.preventDefault(); savePayment(); return; }
+    if (form.id === "evEditForm") { ev.preventDefault(); saveEventEdit(form); return; }
+    if (form.id === "evCancelForm") { ev.preventDefault(); saveEventCancel(form); return; }
     if (form.id !== "event-question") return;
     ev.preventDefault();
     return submitQuestion(form.dataset.eventId, $("#preq", form).value);
@@ -1107,7 +1236,7 @@ ${esc(draft.text)}</textarea>
       case "authsubmit": authSubmit(); break;
       case "signout": API.signOut().then(()=>location.replace(location.pathname)); break;
       case "review": { el.disabled=true; API.adminReview(el.dataset.k, v, el.dataset.d).then(()=>{ toast("Saved"); S.adminQ=null; rerender(); }).catch(err=>{ toast(err.message); el.disabled=false; }); break; }
-      case "adminreload": S.adminQ=null; S.adminSugg=null; rerender(); break;
+      case "adminreload": S.adminQ=null; S.adminSugg=null; S.payments=null; rerender(); break;
       case "suggesthost": if (!canSuggestHost()) break; if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
       case "closemodal": closeModal(); break;
       case "sgsend": { el.disabled = true; API.sendInvite(v).then(r => { toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : "Not sent: " + (r.status || "unknown")); S.adminSugg = null; rerender(); }).catch(err => { toast("Couldn't send: " + err.message); el.disabled = false; }); break; }
@@ -1176,6 +1305,12 @@ ${esc(draft.text)}</textarea>
       case "rmregion": S.draft.regions = (S.draft.regions || []).filter((st) => st !== v); rerender(); break;
       case "dtog": stop(); S.draft[el.dataset.k] = !S.draft[el.dataset.k]; rerender(); break;
       case "hoststep": {const next=+v;S.hostError='';if(next>S.hostStep){S.draft._step=S.hostStep;const errors=hostDraftErrors(S.draft);if(errors.length){S.hostError=errors.join(' ');rerender();break;}} S.hostStep=next;render();break;}
+      case "pilotreq": { el.disabled = true; API.requestPartner("Spring pilot", "pilot").then((p) => { S.plan = p; toast("Pilot requested. Pay by Zelle to finish."); rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
+      case "evedit": { const e = evById(v); if (e) eventEditModal(e); break; }
+      case "evcancel": { const e = evById(v); if (e) cancelEventModal(e); break; }
+      case "paymodal": paymentModal(el.dataset.v || "", el.dataset.d || ""); break;
+      case "paydelete": if (!confirmDelete(el)) break; API.deletePayment(v).then(() => { S.payments = null; rerender(); toast("Payment removed"); }).catch((err) => toast(err.message)); break;
+      case "paycsv": { const L = Array.isArray(S.payments) ? S.payments : []; const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`; const rows = [["Received", "Payer", "Payer organization", "Commons organization", "Amount", "Method", "Note"], ...L.map((x) => [x.received_on, x.payer_name, x.payer_org, (x.org_id && CALENDARS.find((c) => c.id === x.org_id)?.name) || "", x.amount, x.method, x.note])]; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "commons-payments.csv"; a.click(); break; }
       case "partnerreq": { const note = ($("#partnerNote")?.value || "").trim(); S.partnerNote = note; el.disabled = true; API.requestPartner(note).then((p) => { S.plan = p; S.partnerNote = ""; toast("Request sent. We'll follow up by email."); rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }
       case "reportcsv": { const R = S.report?.data; if (!R) break; const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`; const rows = [["Event", "Date", "Type", "RSVPs", "Answered heard-of question", "New to you", "Next-step clicks", "Questions"], ...(R.events || []).map((e) => [e.title, e.starts_at.slice(0, 10), e.type, e.rsvps, e.answered_heard, e.new_to_host, e.next_step_clicks, e.questions])]; const blob = new Blob([rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `commons-partner-report-${(calById(S.report.org)?.name || "org").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); break; }
       case "setplan": { el.disabled = true; API.adminSetPlan(v, el.dataset.d).then(() => { toast(el.dataset.d === "partner" ? "Partner plan active for one year" : "Request declined"); S.adminQ = null; rerender(); }).catch((err) => { toast(err.message); el.disabled = false; }); break; }

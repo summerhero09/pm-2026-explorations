@@ -2,9 +2,9 @@
 
 Shared README and progress tracker for the Commons MVP. Humans and AI agents working on the app should read this first and update it when they ship something (move items to **Done**, add a line to the **Changelog**).
 
-Last updated: Dec 10, 2026, evening (host referrals + presentation content).
+Last updated: Dec 19, 2026, evening (Rose: $25 Zelle pilot, payments log, host event edits and cancel, team Gmail, counselor email, tests in repo, MVP reconciliation).
 
-**Status in one line:** the core student and host flows, event tags, location matching, student community choices and host suggestions all work end to end on the live database with sample data. Before the Dec 11 demo we still need real events (Jake's scraper), and a quick click-through of the live site. See **Open decisions** and the **Priority List** below.
+**Status in one line:** the core student and host flows, event tags, location matching, student community choices, host suggestions, host event edits, and the $25 spring pilot (paid by Zelle, recorded on the Review page) all work end to end on the live database. **Still to do by hand before Dec 21:** collect the $100 from real hosts and record each payment on the Review page; create the Gmail app password so invites send by themselves (see **Team Gmail**). How the app compares with the roadmap: [FEAT-030 reconciliation](../../sdlc/feat-030-mvp-reconciliation.md).
 
 **For the Dec 11 presentation:** both demo logins are loaded with content (see **Presentation demo content**). Jake's FEAT-024 and FIX-001 migrations were applied to Supabase on Dec 10 at 5:40 pm; before that, finishing onboarding on the live site failed because profiles.academic\_interests didn't exist. **When a PR adds a file under supabase/migrations/, someone must also apply it to the FigmaChi project** (Supabase MCP apply\_migration or SQL editor), or the live app breaks.
 
@@ -44,7 +44,27 @@ update public.profiles set is_admin = true
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
-Current accounts: the two demo logins above, rose.z@yale.edu and jake.boston@yale.edu (both students), and a stray test account, student@demo.org, with one RSVP. Delete the stray one before counting real users.
+Current accounts: the demo logins above, rose.z@yale.edu and jake.boston@yale.edu (both students with the team role), and real sign-ups. The stray student@demo.org test account was deleted on Dec 19 (FEAT-013).
+
+### Team Gmail (FEAT-016)
+
+**commons.team.mail@gmail.com** is the team's one public address:
+
+- the site footer contact;
+- the Zelle recipient for the spring pilot;
+- the sender and reply-to for host invites;
+- cc'd on counselor emails and on "Email it myself" invites.
+
+It is one constant in app.js (`TEAM_EMAIL`) and one in the invite-host function. Keep the login in the team's password manager, not in this repo.
+
+**To make invites send by themselves (FEAT-015):**
+
+1. Sign in to the account and turn on 2-Step Verification.
+2. Create an app password at myaccount.google.com/apppasswords.
+3. Paste the 16 characters into Supabase → Edge Functions → Secrets as `GMAIL_APP_PASSWORD`.
+4. Test by suggesting a host with an address you control. The Review page should show "emailed".
+
+**Zelle:** a Zelle payment only arrives if commons.team.mail@gmail.com is enrolled in Zelle at a teammate's bank. Enroll it, or change `TEAM_EMAIL` to the address that is enrolled.
 
 ## Presentation demo content
 
@@ -79,13 +99,29 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 | rsvps | Student RSVPs \+ the “heard of this host before?” answer | Students, own rows, published events only |
 | next\_step\_clicks | One row per next-step click | Anyone, write-only |
 | event\_questions | Questions sent ahead of an event | Students write; the host's org and the team read |
+| org\_plans | One row per org: plan (community / partner), offer (partner = annual, pilot = $25 spring pilot), active\_until, requested\_at, note | Hosts request via request\_partner\_plan(); only the team activates (admin\_set\_plan, admin\_record\_payment). Readable by the org's hosts and the team. |
+| host\_payments | Zelle payments received: payer, organization (on Commons or typed), amount, date, note, who recorded it | Team only, via admin\_record\_payment(); team reads and deletes |
 | host\_suggestions | Hosts suggested by students or referred by verified hosts (referrer\_role student/host, referrer\_org): org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed) | Students add via suggest\_host() only; they read their own rows. The team reads all and changes status. |
 
-Database functions: apply\_org (checks the sign-in email is on the org's domain), event\_stats (totals for the host's own events only), admin\_queue and admin\_review (Commons team only), suggest\_host (students and verified hosts, not reviewers; 5 a day; marks repeat contact emails as duplicates).
+Database functions:
 
-Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase): sends one invite email per suggested contact through Resend. It needs secrets RESEND\_API\_KEY and INVITE\_FROM (optional INVITE\_REPLY\_TO, SITE\_URL) set in Supabase → Edge Functions → Secrets. Until they're set, suggestions stay “queued” and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
+- **apply\_org:** checks the sign-in email is on the org's domain.
+- **event\_stats:** totals for the host's own events only.
+- **admin\_queue** and **admin\_review:** Commons team only.
+- **suggest\_host:** students and verified hosts, not reviewers; 5 a day; marks repeat contact emails as duplicates.
+- **request\_partner\_plan(note, offer):** offer is 'partner' or 'pilot'.
+- **admin\_set\_plan, admin\_record\_payment, partner\_report:** team, or the org on an active plan for the report.
+- **host\_update\_event:** own org only. Changes time, length, join link, recording link, summary and tags. No re-review; refused on cancelled events.
+- **host\_cancel\_event:** own org only. Sets cancelled\_at and an optional note; the event leaves the feed and the database refuses new RSVPs.
 
-Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content, team\_role, partner\_plan, partner\_report\_access\_fix. SQL for each is in supabase/migrations/.
+Edge function **invite-host** (code in supabase/functions/invite-host/, deployed to Supabase, v3 on Dec 19): sends one invite email per suggested contact.
+
+- **Gmail (preferred):** sends from commons.team.mail@gmail.com over SMTP port 465 when the `GMAIL_APP_PASSWORD` secret is set. Supabase blocks ports 25 and 587.
+- **Resend (fallback):** used if `RESEND_API_KEY` and `INVITE_FROM` are set instead.
+
+Replies go to the team inbox (`INVITE_REPLY_TO` overrides that). Until a sender is set, suggestions stay "queued" and the team sends them by hand from the Review page. Redeploy after editing the code (Supabase CLI or MCP deploy\_edge\_function).
+
+Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content, team\_role, partner\_plan, partner\_report\_access\_fix, pilot\_payments, host\_event\_tools (Dec 19). SQL for each is in supabase/migrations/.
 
 Applied Dec 10. `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
 
@@ -129,7 +165,9 @@ Both sides of the core flow work end to end against the live database. All 8 org
 
 * Sign up with a work email, then apply to verify the organization; the email must be on the org's domain. The org stays pending until the Commons team approves it.  
 * Create an event in 3 steps: details (format, topic, grade, optional decision / community / interest tags, optional states; host type is shown from the verified org and can't be changed), optional join link, cover and a required next step, then a guidelines check. Submitted events stay hidden until approved.  
-* Event page for hosts: RSVPs, % of attendees new to the host, next-step clicks, questions sent ahead. Totals only, never individual students.  
+* Event page for hosts: RSVPs, % of attendees new to the host, next-step clicks, questions sent ahead. Totals only, never individual students.
+* **Manage event (FEAT-006):** on the host's event page, **Edit details** changes date and time, length, join link, recording link, summary (up to 5 lines), audience and tags right away, with no re-review. Title, description, speakers, next step and sponsor still go through the team: email commons.team.mail@gmail.com. **Cancel event** takes an optional note for students. The event leaves the feed and organization pages, takes no new RSVPs, and its page shows "Cancelled by the host" with the note.
+* **Spring pilot ($25, FEAT-012):** on the Plan page, **Join the spring pilot · $25** shows Zelle instructions (send $25 to commons.team.mail@gmail.com, memo "<Org> spring pilot"). The team records the payment on the Review page, which turns on the Partner report through June 30, 2027. One payment, no renewal, nothing charged in the app.  
 * **Partner plan (\$2,000/yr, Roadmap Theme 3 · Project 3):** per-event reach stays free on each event page. On the Plan page a verified host can **Request Partner plan** (optional note). The Commons team sees it under **Partner plan requests** on the Review page and clicks **Activate for 1 year** (or Decline); billing is by invoice outside the app. Partner hosts get **\#/host/report**:
   * *Outreach effectiveness:* every published event side by side (RSVPs, new-to-you %, next-step clicks and click-through, questions) plus a CSV download.
   * *Engagement trend:* RSVPs by month and returning students.
@@ -141,16 +179,18 @@ Both sides of the core flow work end to end against the live database. All 8 org
 
 **Commons team**
 
-* Review page (\#/admin): approve or reject pending organizations, events, students and questions. A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
+* Review page (\#/admin): approve or reject pending organizations, events, students and questions.
+* **Counselor check (FEAT-008):** whoever is on review duty handles it. Students who signed up through a counselor show an **Email counselor** button. It opens a prefilled email, cc'd to the team inbox, that asks only whether the student is enrolled and shares nothing about their background. Approve the student once the counselor replies from a school address. Meanwhile the student's account page says the check usually takes two school days and gives the team inbox. Pending students can still browse, RSVP and send (moderated) questions.
+* **Payments (FEAT-012):** shows the total received, progress toward $100, and a table of payer, organization, amount and date, with a CSV download for the Dec 21 report. **Record a payment** works for organizations on Commons (and can turn their pilot on) and for clubs not on Commons yet (type the name). Pilot requests appear under Partner plan requests with the requester's email and a **Record Zelle payment** button. Record only money that has arrived, and only from real hosts (not teammates, friends or family). A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
 * **Host preview** lets Commons reviewers browse the demo host dashboard and event details. Reviewer accounts retain moderation access. Host creation, organization applications, student host suggestions, and advance questions are blocked for reviewers.
 
 ## Open decisions (team)
 
 | Decision | Why it matters | Options |
 | :---- | :---- | :---- |
-| Who sends host-invite emails | Suggested hosts get an email only once a sender is set up; until then the team sends each one by hand from the Review page. | (1) Buy a cheap domain (about \$10/yr), verify it in Resend, set RESEND\_API\_KEY \+ INVITE\_FROM in Supabase: no code change. (2) Team Gmail with an app password: small code change in invite-host to send via SMTP instead of Resend. (3) Send by hand with “Email it myself” for the demo. |
-| Team Gmail account | One shared inbox for invite replies and opt-outs, a contact address on the site, and the owner of any sending account (Resend, Stripe). | Create e.g. commons.team.\<something\>@gmail.com and share the login in the team's password manager (not in this repo). |
-| What we sell for the \$100 and to whom | Required by Dec 21; decides what the payment button says. | e.g. a labeled featured listing or a pilot reach report for a host; students never pay. |
+| Who sends host-invite emails | **Decided Dec 19: team Gmail.** Code is deployed. | Waiting on the app password (see **Team Gmail**). Until then, use "Email it myself" on the Review page. |
+| Team Gmail account | **Decided: commons.team.mail@gmail.com** | Used everywhere the app shows or sends email. |
+| What we sell for the \$100 and to whom | **Decided Dec 19:** the $25 spring pilot (Partner report through June 30, 2027, plus hands-on setup) to student-run and campus hosts: Yale Y-IEEE, Yale Q&A, UB APO, UCSD Filipinx club; Stanford pending. **Paid by Zelle, not Stripe.** | Record each payment on the Review page; export the CSV for the Dec 21 report. |
 | Keep or delete sample data for graders | Real events from the scraper should replace the samples; mixing both may confuse graders. | Keep the samples labeled “Sample” until real events are in, then delete (SQL in “Working on it safely”). |
 
 ## Priority List
@@ -165,18 +205,18 @@ P3: top priority
 
 P2: medium priority
 
-* **FEAT-016** Set up a team Gmail account (see Open decisions). Use it as the invite reply-to (INVITE\_REPLY\_TO), the owner of the email sender and Stripe accounts, and a contact address on the site.  
-* **FEAT-015** Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND\_API\_KEY and INVITE\_FROM (and INVITE\_REPLY\_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.  
-* **FEAT-012** \$100 payment (due Dec 21): the Partner request → activate flow is built, but no money moves in the app. Next: add a Stripe Payment Link (or send an invoice) when a request comes in, for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
+* **FEAT-016 [done Dec 19]** Team Gmail commons.team.mail@gmail.com: site footer, Zelle recipient, invite sender and reply-to (see **Team Gmail**).  
+* **FEAT-015 [code done Dec 19; needs the Gmail app password]** Turn on automatic host-invite emails once the sender is decided: with Resend, set RESEND\_API\_KEY and INVITE\_FROM (and INVITE\_REPLY\_TO) in Supabase → Edge Functions → Secrets; with Gmail, swap the Resend call in supabase/functions/invite-host/index.ts for SMTP and redeploy. Then test by suggesting a host with your own non-student email. Until then, send queued suggestions by hand from the Review page.  
+* **FEAT-012 [app done Dec 19: $25 pilot by Zelle + payments log; collecting is in progress]** \$100 payment (due Dec 21): the Partner request → activate flow is built, but no money moves in the app. Next: add a Stripe Payment Link (or send an invoice) when a request comes in, for whatever we sell (e.g. a labeled featured listing or a pilot reach report). The team still has to decide the offer and the buyer; students never pay.  
 
 P1: low priority (After Dec 11)
 
-* **FEAT-006** Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.  
+* **FEAT-006 [done Dec 19]** Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.  
 * **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users. [Implementation plan](../../sdlc/feat-007-password-reset.md)
-* **FEAT-008** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
-* **FEAT-009** Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).  
-* **FEAT-013** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).  
-* **FEAT-017** Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
+* **FEAT-008 [done Dec 19]** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
+* **FEAT-009 [automated check done Dec 19]** Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).  
+* **FEAT-013 [account deleted Dec 19; sample data is Jake's FEAT-027]** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).  
+* **FEAT-017 [done Dec 19: tests/, 95 checks]** Put the automated browser test in the repo. Claude had been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
 * **FEAT-018 [deferred]** Supabase’s built-in leaked-password protection requires a hosted project on Pro or higher. No upgrade is planned. [Supabase pricing](https://supabase.com/pricing)
 * **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now. [Implementation plan](../../sdlc/feat-019-host-suggestion-management.md)
 * **FEAT-032 [done]** Simplified host navigation and preserved reviewer access to Host preview. [Implementation plan](../../sdlc/feat-032-host-navigation.md)
@@ -207,21 +247,29 @@ The following section contains feature work divided between Commons' two primary
 
 **P3 · Submission requirements**
 
-1. **FEAT-012** Agree on the $25 offer and collect payment by Dec 21. The four named clubs can reach $100 if each pays. Track Stanford as pending while the team identifies a club. Use a payment link or invoice and record the amount received, who paid, and what the team learned. Explain what the paid offer includes alongside free Community hosting.
-2. **FEAT-009** Run the teaching-team walkthrough on a phone in a fresh session. Check onboarding and filter layout, RSVP, My Events after reload, the official next step, and the host and Review pages. If the walkthrough includes joining or watching a session, configure and test one working join or recording link.
-3. **FEAT-030** Reconcile the roadmap with the tested submission walkthrough. Record any MVP differences, including manual counselor confirmation and the scope of speaker verification.
+1. **FEAT-012 [app DONE Dec 19; collection in progress]** Agree on the $25 offer and collect payment by Dec 21. The four named clubs can reach $100 if each pays. Track Stanford as pending while the team identifies a club. Use a payment link or invoice and record the amount received, who paid, and what the team learned. Explain what the paid offer includes alongside free Community hosting.
+   * *Built:*
+     * **Join the spring pilot · $25** card on the host Plan page. It lists what the pilot includes next to free Community hosting and shows Zelle instructions.
+     * **Payments** section on the Review page: record each payment, see progress to $100, export the CSV.
+     * Recording a payment can turn the org's pilot on through June 30, 2027.
+     * Clubs not on Commons yet can be recorded by name.
+   * *Still to do:* collect the payments, then record each one (who paid, amount, date, what they said) on the Review page.
+2. **FEAT-009 [automated check DONE Dec 19; real-phone pass still recommended]** Run the teaching-team walkthrough on a phone in a fresh session. Check onboarding and filter layout, RSVP, My Events after reload, the official next step, and the host and Review pages. If the walkthrough includes joining or watching a session, configure and test one working join or recording link.
+   * *Done:* the test suite opens the landing page, feed, event, organizations, account and host sign-up at 390 px. None scrolls sideways; screenshots are in tests/e2e/shots/. Hosts can now set a join or recording link from their event page (FEAT-006).
+   * *Recommended:* one pass on a real phone after Jake picks the walkthrough event.
+3. **FEAT-030 [DONE Dec 19]** Reconcile the roadmap with the tested submission walkthrough. Record any MVP differences, including manual counselor confirmation and the scope of speaker verification. [Reconciliation](../../sdlc/feat-030-mvp-reconciliation.md). README rewritten to match the app.
 
 **P2 · Follow-up after the walkthrough**
 
-1. **FEAT-006** Add host tools for event edits, cancellation, join links, tags, and recordings or summaries. For the submission walkthrough, configure the chosen event through the existing creation or admin flow.
-2. **FEAT-008** Define who handles manual counselor confirmation and what students see while it is pending.
-3. **FEAT-013** Review the stray student account and coordinate sample-data cleanup with Jake under FEAT-027.
-4. **FEAT-017** Add the existing mocked Playwright suite to the repo so both developers can rerun it.
+1. **FEAT-006 [DONE Dec 19]** Add host tools for event edits, cancellation, join links, tags, and recordings or summaries. For the submission walkthrough, configure the chosen event through the existing creation or admin flow.
+2. **FEAT-008 [DONE Dec 19]** Define who handles manual counselor confirmation and what students see while it is pending.
+3. **FEAT-013 [DONE Dec 19]** Review the stray student account and coordinate sample-data cleanup with Jake under FEAT-027.
+4. **FEAT-017 [DONE Dec 19]** Add the existing mocked Playwright suite to the repo so both developers can rerun it.
 
 **P1 · Defer until submission requirements are covered**
 
-1. **FEAT-016** Set up the team Gmail account for invite replies, account ownership, and site contact.
-2. **FEAT-015** Configure automatic host-invite email and test the sender with an authorized address. Use the manual Review workflow in the meantime.
+1. **FEAT-016 [DONE Dec 19]** Set up the team Gmail account for invite replies, account ownership, and site contact.
+2. **FEAT-015 [code DONE Dec 19; needs GMAIL\_APP\_PASSWORD, then a test send]** Configure automatic host-invite email and test the sender with an authorized address. Use the manual Review workflow in the meantime.
 
 **Jake**
 
@@ -254,6 +302,13 @@ The following section contains feature work divided between Commons' two primary
 
 ## Done
 
+* **FEAT-006** Host event edits and cancellation (migration host\_event\_tools).
+* **FEAT-008** Counselor confirmation via a prefilled "Email counselor" button; pending copy for students.
+* **FEAT-012 (app)** $25 spring pilot by Zelle and the team's payments log (migration pilot\_payments). Stripe dropped.
+* **FEAT-013** Stray student@demo.org account deleted.
+* **FEAT-016** Team Gmail commons.team.mail@gmail.com wired into the site, invites and Zelle.
+* **FEAT-017** Browser test suite in tests/ (95 checks, incl. phone width).
+* **FEAT-030** Roadmap vs. MVP reconciliation and README rewrite.
 * **FIX-002** Filtered explicit stage mismatches from both personalized lists as a follow-up to FEAT-024. [Fix plan and UML](../../sdlc/fix-002-recommendation-stage.md)
 * **FEAT-023** Organization search and type filters in onboarding step 3, with follow selections preserved across filter changes.
 * **FIX-001** Read-only Commons reviewer host preview and submission restrictions. Reviewer and regular-account paths checked on the deployed app.
@@ -273,6 +328,7 @@ The following section contains feature work divided between Commons' two primary
 
 | Date | PR | Change |
 | :---- | :---- | :---- |
+| Dec 19 | this PR | Rose's batch. $25 spring pilot paid by Zelle, plus a Review page payments log with progress to $100 and a CSV (FEAT-012). Hosts edit and cancel events; cancelled events leave the feed and refuse new RSVPs (FEAT-006). "Email counselor" button and pending copy (FEAT-008). Team Gmail in the footer, invite sender via Gmail SMTP with invite-host v3, and cc on manual emails (FEAT-016/015). Stray account deleted (FEAT-013). Test suite in tests/ with 95 checks, including 390 px phone checks (FEAT-017/009). Roadmap reconciliation and new README (FEAT-030). Fixed during testing: the Zelle box was hidden by the dev-notes `.note` style, and payments from clubs not on Commons showed "Organization" instead of the club name. Migrations pilot\_payments and host\_event\_tools. |
 | Dec 10 | this PR | Partner plan: org\_plans table, request → team activation flow, Partner report (\#/host/report) with cross-event comparison, trend, audience, unmet needs and CSV; migrations partner\_plan, partner\_report\_access\_fix (null-safe access check) |
 | Dec 10 | \#18 | team@commons-team.org now has its own “team” role instead of “student” (migration team\_role); team accounts skip the “This is a student account” host block. Rose and Jake stay student accounts with the team role flag. |
 | Dec 10 | — | Visual redesign (visual-design branch): theme layer in `theme/` (tokens, unified components, motion, faces, landing), loaded after `styles.css`. Signed-out visitors at `#/` see a landing page with student and host entry points. Onboarding, RSVP and next-step get success moments via `celebrate()`. Avatars use logo faces. A presentation enhancer adds onboarding step transitions, a two-column organization board with a sticky Back/Continue bar, collapsed long chip lists, grouped event tags, scroll reveal, smooth toggles, a Discover banner and an RSVP splash. `app.js` changes are 5 one-line hooks; `styles.css` is untouched. See DESIGN.md §08–§10. |
@@ -295,7 +351,8 @@ The following section contains feature work divided between Commons' two primary
 
 ## Working on it safely
 
-* **Run locally:** from the repo root, run python3 \-m http.server and open http://localhost:8000. It talks to the live database, so anything you create locally is real data.  
+* **Run locally:** from the repo root, run python3 \-m http.server and open http://localhost:8000. It talks to the live database, so anything you create locally is real data.
+* **Test before you merge:** `python tests/e2e/e2e.py` runs 95 browser checks against a mocked database (setup in tests/README.md). If you add a Supabase call, add it to the mock too.  
 * **Deploys:** every push to main goes live within a minute. Use a branch and pull request for anything risky.  
 * **Database changes:** make them as migrations (Supabase SQL editor or the Supabase MCP apply\_migration) and list them in this doc. Every new table needs row-level security turned on and policies added, or the browser can't read it, or worse, anyone can write to it. Students can only update the profile columns that have a column-level grant (full\_name, school, stage, state, topics, first\_gen, need, following, communities); a new student-editable column needs grant update (col) on public.profiles to authenticated. The key in config.js is the public one; never put the service-role key in the repo.  
 * **Clearing sample data:** sample rows have demo \= true. Commons Demo College (id \= 'demo-host') is also marked demo but backs the test host login, so keep it: delete from public.orgs where demo and id \<\> 'demo-host'; removes the sample orgs and their events. The Connecticut aid-letter sample event (e8) and the California/Nevada WACAC event show off state matching. Commons Demo College's events (dh1–dh4) are the presentation content; remove them with the SQL in **Presentation demo content**.  
