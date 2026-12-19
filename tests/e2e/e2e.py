@@ -30,7 +30,7 @@ def shifted(e):
 st = {
     "orgs": {o["id"]: o for o in DATA["orgs"]},
     "events": {e["id"]: shifted(e) for e in DATA["events"]},
-    "users": {}, "profiles": {}, "rsvps": [], "clicks": [], "questions": [], "suggestions": [], "invites": [], "plans": {}, "payments": [],
+    "users": {}, "profiles": {}, "rsvps": [], "clicks": [], "questions": [], "suggestions": [], "invites": [], "plans": {},
 }
 
 def uid_from(req):
@@ -138,7 +138,8 @@ def handle(route):
             oid = prof.get("org_id") if prof else None
             if not oid or st["orgs"][oid]["status"] != "verified": return j(route, {"code": "P0001", "message": "Verify your organization before requesting the Partner plan"}, 400)
             row = st["plans"].setdefault(oid, {"org_id": oid, "plan": "community", "active_until": None})
-            row.update({"requested_at": "2026-12-10T20:00:00Z", "request_note": body.get("p_note") or None, "offer": body.get("p_offer") or "partner"})
+            if "p_offer" in body: return j(route, {"code": "PGRST202", "message": "function not found"}, 404)
+            row.update({"requested_at": "2026-12-10T20:00:00Z", "request_note": body.get("p_note") or None})
             return j(route, row)
         if table == "admin_set_plan":
             if not is_admin: return j(route, {"code": "P0001", "message": "Commons team only"}, 400)
@@ -165,7 +166,7 @@ def handle(route):
                              "orgs": [{"id": o["id"], "name": o["name"], "domain": o["domain"], "website": o["website"], "kind": o["kind"], "email": st["users"].get(o["created_by"], {}).get("email")} for o in st["orgs"].values() if o["status"] == "pending"],
                              "events": [{"id": e["id"], "title": e["title"], "org": st["orgs"][e["org_id"]]["name"], "starts_at": e["starts_at"], "next_step_url": e["next_step_url"], "sponsored": e["sponsored"], "sponsor": e["sponsor"]} for e in st["events"].values() if e["status"] == "pending"],
                              "questions": [{"id": q["id"], "body": q["body"], "event": st["events"][q["event_id"]]["title"]} for q in st["questions"] if q["status"] == "pending"],
-                             "plans": [{"org_id": o, "org": st["orgs"][o]["name"], "kind": st["orgs"][o].get("kind"), "type": st["orgs"][o].get("org_type"), "note": p.get("request_note"), "requested_at": p["requested_at"], "offer": p.get("offer", "partner"), "email": st["users"].get(st["orgs"][o].get("created_by"), {}).get("email")} for o, p in st["plans"].items() if p.get("requested_at") and p.get("plan") == "community"]})
+                             "plans": [{"org_id": o, "org": st["orgs"][o]["name"], "kind": st["orgs"][o].get("kind"), "type": st["orgs"][o].get("org_type"), "note": p.get("request_note"), "requested_at": p["requested_at"], "email": st["users"].get(st["orgs"][o].get("created_by"), {}).get("email")} for o, p in st["plans"].items() if p.get("requested_at") and p.get("plan") == "community"]})
         if table == "admin_review":
             if not is_admin: return j(route, {"message": "Commons team only"}, 400)
             k, i, d = body["p_kind"], body["p_id"], body["p_decision"]
@@ -174,16 +175,6 @@ def handle(route):
             elif k == "student": st["profiles"][i]["verification"] = d
             elif k == "question": next(q for q in st["questions"] if str(q["id"]) == i)["status"] = d
             return route.fulfill(status=204, headers={"access-control-allow-origin": "*"})
-        if table == "admin_record_payment":
-            if not is_admin: return j(route, {"code": "P0001", "message": "Commons team only"}, 400)
-            row = {"id": len(st["payments"]) + 1, "org_id": body.get("p_org") or None, "payer_name": body["p_payer_name"], "payer_org": body.get("p_payer_org") or None,
-                   "amount": body["p_amount"], "method": "zelle", "received_on": body.get("p_received_on"), "note": body.get("p_note") or None, "recorded_by": uid, "created_at": "2026-12-19T20:00:00Z"}
-            st["payments"].append(row)
-            if body.get("p_activate") and row["org_id"]:
-                pl = st["plans"].setdefault(row["org_id"], {"org_id": row["org_id"]})
-                annual = pl.get("plan") == "partner" and pl.get("offer", "partner") == "partner"
-                pl.update({"plan": "partner", "offer": "partner" if annual else "pilot", "active_until": max(pl.get("active_until") or "", "2027-06-30"), "requested_at": None})
-            return j(route, row)
         if table in ("host_update_event", "host_cancel_event"):
             e = st["events"].get(body["p_id"])
             if not prof or is_admin or not e or e["org_id"] != my_org: return j(route, {"code": "P0001", "message": "Event not found"}, 400)
@@ -250,12 +241,6 @@ def handle(route):
         pl = st["plans"].get(oid)
         mine = prof and (prof.get("org_id") == oid or is_admin)
         return j(route, [pl] if pl and mine else [])
-    if table == "host_payments":
-        if not is_admin: return j(route, [])
-        if req.method == "GET": return j(route, sorted(st["payments"], key=lambda r: (r["received_on"] or "", r["id"]), reverse=True))
-        if req.method == "DELETE":
-            pid = int(qs["id"][0].split(".", 1)[1]); st["payments"] = [r for r in st["payments"] if r["id"] != pid]
-            return route.fulfill(status=204, headers={"access-control-allow-origin": "*"})
     if table == "host_suggestions":
         if req.method == "GET":
             return j(route, [x for x in st["suggestions"] if x["suggested_by"] == uid or is_admin])
@@ -418,14 +403,11 @@ def main():
             check("community host sees the report is a Partner feature", "part of the Partner plan" in pg.inner_text("main"))
             pg.goto(B + "#/host/plan"); wait(600)
             check("plan page shows price and current Community plan", "$2,000 / year" in pg.inner_text("main").lower() and "community · free" in pg.inner_text("main").lower(), re.sub(r"\s+", " ", pg.inner_text("main"))[:200])
-            pg.click("[data-act=pilotreq]"); wait(800)
-            txt = pg.inner_text("main")
-            check("host joins the $25 spring pilot and sees Zelle instructions", st["plans"].get(org_id, {}).get("offer") == "pilot" and "commons.team.mail@gmail.com" in txt and "Lincoln College Admissions spring pilot" in txt, re.sub(r"\s+", " ", txt)[:300])
-            shot("e2e-12-pilot-zelle")
-            st["plans"].pop(org_id)  # same host, now testing the annual request on its own
-            pg.goto(B + "#/host"); pg.reload(); pg.wait_for_selector("main"); wait(600); pg.goto(B + "#/host/plan"); wait(800)
             pg.fill("#partnerNote", "We run 6 info sessions a year"); pg.click("[data-act=partnerreq]"); wait(800)
-            check("host requests Partner plan", st["plans"].get(org_id, {}).get("requested_at") and "request received" in pg.inner_text("main").lower(), str(st["plans"]))
+            txt = pg.inner_text("main")
+            check("host requests Partner plan and sees how to pay by Zelle", st["plans"].get(org_id, {}).get("requested_at") and "request received" in txt.lower() and "[1234567890]" in txt and "Lincoln College Admissions Partner plan" in txt and "$2,000" in txt, re.sub(r"\s+", " ", txt)[-500:])
+            check("no spring pilot or $25 offer left", "spring pilot" not in txt.lower() and "$25" not in txt)
+            shot("e2e-12-partner-zelle")
             pg.goto(B + "#/host"); wait()
             check("verified host sees workspace", "Good guidance starts here" in pg.inner_text("main"), pg.inner_text("main")[:60])
             pg.goto(B + "#/host/create"); wait()
@@ -472,7 +454,8 @@ def main():
             stu = next(k for k, v in st["profiles"].items() if v["school"] == "Lincoln High School")
             pg.locator(f"[data-act=review][data-k=student][data-v='{stu}'][data-d=verified]").click(); wait(800)
             check("admin verifies student", st["profiles"][stu]["verification"] == "verified")
-            check("admin sees Partner plan request with note", "Partner plan requests · 1" in pg.inner_text("main") and "We run 6 info sessions a year" in pg.inner_text("main"))
+            check("admin sees Partner plan request with note and Zelle number", "Partner plan requests · 1" in pg.inner_text("main") and "We run 6 info sessions a year" in pg.inner_text("main") and "Zelle to [1234567890]" in pg.inner_text("main"))
+            check("no payments log on the Review page", "Record a payment" not in pg.inner_text("main") and "Payments ·" not in pg.inner_text("main"))
             pg.locator("[data-act=setplan][data-d=partner]").click(); wait(800)
             check("admin activates Partner plan", st["plans"][org_id]["plan"] == "partner" and st["plans"][org_id]["active_until"] == "2027-12-10")
             txt = pg.inner_text("main")
@@ -483,14 +466,7 @@ def main():
             refmail = pg.locator("a:has-text('Open email draft')").nth(1).get_attribute("href")
             check("referral email names the referring org", "invited%20Ridgeview%20Community%20College%20to%20host" in refmail and "Referred by" in pg.inner_text("main"), refmail[:160])
             check("claimed manual email link is prefilled and copies the team", mail.startswith("mailto:admissions%40lincoln-college.edu?cc=commons.team.mail%40gmail.com") and "Apply%20to%20host" in mail, mail[:120])
-            pg.click("[data-act=paymodal]"); wait(300)
-            pg.fill("#payPayerOrg", "Yale Y-IEEE"); pg.fill("#payName", "Priya Shah"); pg.click("#paySend"); wait(800)
             txt = pg.inner_text("main")
-            check("team records a $25 Zelle payment from a club not on Commons", len(st["payments"]) == 1 and st["payments"][0]["amount"] == 25 and st["payments"][0]["payer_org"] == "Yale Y-IEEE" and "$25" in txt and "Priya Shah" in txt and pg.locator(".report-table td:has-text('Yale Y-IEEE')").count() == 1, str(st["payments"]))
-            with pg.expect_download() as dl: pg.click("[data-act=paycsv]")
-            pcsv = open(dl.value.path()).read()
-            check("payments CSV for the Dec 21 report", "Yale Y-IEEE" in pcsv and "25" in pcsv, pcsv[:160])
-            shot("e2e-13-payments")
             pg.once("dialog", lambda dialog: dialog.accept())
             pg.locator(f"[data-act=sgmanage][data-d=emailed][data-v='{sg['id']}']").click(); wait(800)
             check("admin marks claimed suggestion emailed", sg["status"] == "emailed" and "invite sent" in pg.inner_text("main").lower())

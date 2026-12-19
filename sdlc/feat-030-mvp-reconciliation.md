@@ -23,9 +23,9 @@ Database counts on Dec 19:
 | T3·4 Counselor share links | post-MVP | Not built. | As planned. |
 | T4·1 Pilot schools recruiters skip | MVP (no dev) | Not in the app; outreach work. | Not started in the app; no school-level tracking. |
 | T4·2 New-reach report | MVP | RSVP asks "Had you heard of [host] before?" Hosts see RSVPs, % new to them and next-step clicks, as totals only. | Matches. |
-| T4·3 Host value & pricing pilot | MVP | **$25 spring pilot (FEAT-012):** a host clicks "Join the spring pilot" and sees Zelle instructions (commons.team.mail@gmail.com, memo "<Org> spring pilot"). The team records each payment on the Review page, which turns on the Partner report through June 30, 2027. Payments total, list and CSV feed the Dec 21 report. | The roadmap planned interviews and commitments. For the course's $100 requirement we sell a real paid pilot instead. **Payment is by Zelle, recorded by hand; no Stripe**, so nothing is charged in the app. The $2,000/yr annual Partner plan can still be requested and is invoiced outside the app. |
+| T4·3 Host value & pricing pilot | MVP | A verified host requests the Partner plan ($2,000/yr). The Plan page then says to pay by **Zelle to the team's phone number** (placeholder `[1234567890]`), with the memo "<Org> Partner plan". The team activates the plan from the Review page once the money arrives. | The roadmap planned interviews and commitments. **No payment service is connected and nothing is recorded in the app**, so who paid for the course's $100 requirement is tracked outside the app. (A $25 spring pilot with an in-app payments log was built and removed on Dec 19.) |
 | T4·4 Recurring host programming | post-MVP | Partly: hosts can now edit time, length, links, recap and tags, and cancel. No templates or recurring series. | Edit/cancel built early because hosts need it for a real pilot. |
-| T4·5 Partner impact & intelligence | post-MVP | **Built early:** `#/host/report` has a cross-event table, monthly trend, audience interests (only with 5+ students), unmet needs and a CSV. | Pulled forward because it is what the $25 pilot and $2,000 plan sell. Privacy rules from the roadmap hold: totals only; first-gen, need and community answers are never used. |
+| T4·5 Partner impact & intelligence | post-MVP | **Built early:** `#/host/report` has a cross-event table, monthly trend, audience interests (only with 5+ students), unmet needs and a CSV. | Pulled forward because it is what the $2,000 Partner plan sells. Privacy rules from the roadmap hold: totals only; first-gen, need and community answers are never used. |
 
 ## Verification and trust (Convergence section)
 
@@ -48,4 +48,4 @@ Database counts on Dec 19:
 1. Speaker-level verification (T1·1) is the largest gap. Today's trust model is the verified organization plus event review.
 2. The real catalog is below the 30-event launch target.
 3. Student verification and counselor checks are manual. That works at pilot scale but needs a staffed review rota.
-4. Money moves outside the app (Zelle). The app records it so the $100 report is auditable.
+4. Money moves outside the app (Zelle to a phone number), and the app keeps no record of it. The $100 report has to come from the team's own records.
