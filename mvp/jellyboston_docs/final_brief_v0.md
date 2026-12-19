@@ -8,7 +8,7 @@ Last updated: Dec 10, 2026, evening (host referrals + presentation content).
 
 **For the Dec 11 presentation:** both demo logins are loaded with content (see **Presentation demo content**). Jake's FEAT-024 and FIX-001 migrations were applied to Supabase on Dec 10 at 5:40 pm; before that, finishing onboarding on the live site failed because profiles.academic\_interests didn't exist. **When a PR adds a file under supabase/migrations/, someone must also apply it to the FigmaChi project** (Supabase MCP apply\_migration or SQL editor), or the live app breaks.
 
-**Rollout status:** FEAT-023 is in main. FIX-001 and FEAT-024 passed local workflow checks. Their migrations still need PostgreSQL verification and application before frontend deployment. Catalog retagging is a separate batch for review.
+**Rollout status:** FEAT-023 is in main. FEAT-024 and FIX-001 are deployed, and Jake confirmed academic preferences and reviewer access on the live app. Catalog retagging remains a separate P2 task. [Rollout checks](../../sdlc/feat-024-fix-001-rollout.md#deployed-checks-confirmed-by-jake)
 
 ## Links and access
 
@@ -35,7 +35,7 @@ Sign in from the person icon at the top right of the live site. These are demo a
 
 **Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
 
-After FIX-001 deploys, sign in with the Commons team account to switch between **Student view** and the read-only **Host preview** for Commons Demo College. Use the student and host demo accounts to test submissions. [Reviewer setup and access](../../sdlc/fix-001.md#developer-guide)
+Sign in with the Commons team account to switch between **Student view** and the read-only **Host preview** for Commons Demo College. Use the student and host demo accounts to test submissions. [Reviewer setup and access](../../sdlc/fix-001.md#developer-guide)
 
 The shared team@commons-team.org login (for graders and the team), Rose (rose.z@yale.edu) and Jake (jake.boston@yale.edu) have the Commons team role, given Dec 10. It can approve organizations, events, students and questions and send host invites, so change its password after grading. To give it to another account, run this in the Supabase SQL editor, then refresh the site and a **Review** link appears:
 
@@ -87,7 +87,7 @@ Edge function **invite-host** (code in supabase/functions/invite-host/, deployed
 
 Migrations applied so far (Supabase → Database → Migrations): commons\_core\_schema, drop\_partial\_schema, core\_schema, admin\_review, anon\_policies\_without\_helpers, event\_regions, event\_tags, student\_communities, students\_cannot\_host, host\_suggestions, feat001\_real\_catalog, feat024\_onboarding\_interests, fix001\_reviewer\_preview, host\_referrals, demo\_presentation\_content, team\_role, partner\_plan, partner\_report\_access\_fix. SQL for each is in supabase/migrations/.
 
-Pending rollout: `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
+Applied Dec 10. `20261210220300_feat024_onboarding_interests` adds the private academic-interest preference and expands allowed tags. `20261210220353_fix001_reviewer_preview` adds reviewer submission restrictions to the existing database policies and functions.
 
 ### Event tags (roadmap Theme 2, Project 2)
 
@@ -117,7 +117,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 * FEAT-023 adds organization search and a type dropdown in step 3. Follows stay selected when filters hide those organizations.
 * Feed filters: keyword search (also matches tag names); Topic, Decision, Community, Interest up front; under “More filters”: Grade, Format, Recording, Host type, Where it is hosted (on Commons vs external), State; click a calendar day.  
 * “For you” weights topic, community, and state matches above host follows, application stage, and background. A topic from an ended event the student RSVP’d to adds up to one ranking point. Cards show up to two reasons. “Worth a look” can surface two additional events that pass the active filters and link a chosen topic to an event decision tag.
-* After FEAT-024 rolls out, step 2 offers private academic preferences and shows new community choices when upcoming events support them. An academic match adds up to 2 points and can qualify an event for **For you**. Students who share only academic interests or state can browse the full filtered list, with matches ranked higher.
+* Step 2 offers private academic preferences and shows new community choices when upcoming events support them. An academic match adds up to 2 points and can qualify an event for **For you**. Students who share only academic interests or state can browse the full filtered list, with matches ranked higher.
 * FIX-002 filters explicit stage mismatches before ranking **For you** or selecting **Worth a look**. A senior won't see a junior-only event in either personalized list. Events for both stages or without a stage tag proceed through the usual matching rules.
 * Event page: host and how it was verified, “For students in \<state\>” label, tag labels, speakers with background tags, sponsor label, and one “next step” link to an official site (clicks are logged). There is also a box to send a question ahead (held for review, with a character limit and live count).  
 * RSVP asks “Had you heard of \[host\] before?” and saves the answer. After RSVP: join link (if the host gave one), calendar file, copy link, cancel. My Events lists RSVPs.  
@@ -142,7 +142,7 @@ Both sides of the core flow work end to end against the live database. All 8 org
 **Commons team**
 
 * Review page (\#/admin): approve or reject pending organizations, events, students and questions. A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
-* After FIX-001 rolls out, **Host preview** lets Commons reviewers browse the demo host dashboard and event details. Reviewer accounts retain moderation access. Host creation, organization applications, student host suggestions, and advance questions are blocked for reviewers.
+* **Host preview** lets Commons reviewers browse the demo host dashboard and event details. Reviewer accounts retain moderation access. Host creation, organization applications, student host suggestions, and advance questions are blocked for reviewers.
 
 ## Open decisions (team)
 
@@ -161,7 +161,7 @@ P3: top priority
 * **FEAT-022 [done]** Past events (implemented). Retain ended online events on organization pages under “Past events” and show each event’s recording status.
 * **FEAT-011 [done]** Confirm the Vercel Root Directory is blank (see Links) and click through the live site once after the latest deploys: personalize the feed as the test student (state, community choices), try the new filters, suggest a host from the Organizations page, create an event with tags as the test host, and approve it from the Review page.  
 * **FEAT-00 [done]4** Record a short screen recording of the core flow as a backup for the live demo. \[after we finish all features\]
-* **FEAT-024 / FIX-001 rollout** Verify both migrations in a test database, apply them before deploying the frontend, then walk through academic preferences and reviewer access. Prepare a separate event and host retagging batch for review with exact before-and-after values and a rollback script. [FEAT-024 plan](../../sdlc/feat-024-onboarding-interests.md#retagging-runbook)
+* **FEAT-024 / FIX-001 rollout [done]** Confirmed academic preferences and reviewer access on the deployed app. [Rollout checks](../../sdlc/feat-024-fix-001-rollout.md#deployed-checks-confirmed-by-jake)
 
 P2: medium priority
 
@@ -172,14 +172,14 @@ P2: medium priority
 P1: low priority (After Dec 11)
 
 * **FEAT-006** Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.  
-* **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users.  
+* **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users. [Implementation plan](../../sdlc/feat-007-password-reset.md)
 * **FEAT-008** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
 * **FEAT-009** Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).  
 * **FEAT-013** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).  
 * **FEAT-017** Put the automated browser test in the repo. Claude has been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
-* **FEAT-018** Turn on Supabase's leaked-password protection (Authentication → Settings); flagged by the Supabase security advisor.  
-* **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now.
-* **FEAT-032** Simplify student and host navigation while preserving reviewer access to Host preview.
+* **FEAT-018 [deferred]** Supabase’s built-in leaked-password protection requires a hosted project on Pro or higher. No upgrade is planned. [Supabase pricing](https://supabase.com/pricing)
+* **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now. [Implementation plan](../../sdlc/feat-019-host-suggestion-management.md)
+* **FEAT-032 [done]** Simplified host navigation and preserved reviewer access to Host preview. [Implementation plan](../../sdlc/feat-032-host-navigation.md)
 * **FEAT-026** Disable commenting from host view 
 * **FEAT-027** Delete sample events 
 * **FEAT-028** Scrape photos for existing groups
@@ -228,23 +228,24 @@ The following section contains feature work divided between Commons' two primary
 **P3 · Submission requirements**
 
 1. **FEAT-031** Prepare the teaching-team walkthrough. Share the public URL, private demo credentials, and direct links for Student, Host workspace, and Review. Pick a labeled Commons-hosted event with an available RSVP and a working official next step. Confirm the RSVP persists in My Events after reload, then walk through host reach and the Review queue.
-2. **FEAT-024 / FIX-001 rollout** Verify academic preferences persist and reviewer access works on the deployed app. Reconcile the stale rollout note with the brief's record that both migrations were applied on Dec 10.
-3. **FIX-003** Correct the blanket speaker-verification and training claim on event pages. Show those claims only when supported by a verification record. Otherwise show the verified organization's status and the speaker's stated affiliation. Describe the student verification and counselor flow the app actually enforces.
+2. **FEAT-024 / FIX-001 rollout [done]** STEM persisted after reload and ranked two engineering events first. Review, Host preview, reviewer restrictions, and normal account access passed Jake's deployed checks. [Rollout checks](../../sdlc/feat-024-fix-001-rollout.md#deployed-checks-confirmed-by-jake)
+3. **FIX-003 [done]** Correct the blanket speaker-verification and training claim on event pages. Show those claims only when supported by a verification record. Otherwise show the verified organization's status and the speaker's stated affiliation. Describe the student verification and counselor flow the app actually enforces.
 4. **FEAT-029** Support Rose's paid-pilot outreach to Yale Y-IEEE, Yale Q&A, University at Buffalo APO, and the UC San Diego Filipinx club. Keep Stanford pending. Expand the host scrape after the payment and walkthrough are covered.
 
 **P2 · Follow-up after the walkthrough**
 
-1. **FEAT-027** Review the sample catalog after confirming the grader walkthrough. Retain labeled fixtures needed for RSVP, host reach, and Review. Remove unused samples once replacement events and grader links are verified.
-2. **FEAT-032** Simplify the Student view and For hosts toggle. Preserve a clear route to Host preview for reviewers.
-3. **FEAT-026** Hide the advance-question form in host view and confirm the student question flow still works.
-4. **FEAT-018** Enable leaked-password protection and check demo sign-ins afterward.
+1. **FEAT-027** Review the sample catalog after confirming the grader walkthrough. Retain labeled fixtures needed for RSVP, host reach, and Review. Remove all samples once replacement events and grader links are verified, just keep one for walkthrough purposes. We want to keep our final MVP site fresh with real data (this is why). Keep it accessible in the future though in case we want to rollback
+2. **FEAT-032 [done]** The Commons logo takes hosts to Dashboard, replacing the view switch. Hosts can preview published and rejected events from the workspace, and the app blocks advance-question submissions from host accounts. [Implementation and checks](../../sdlc/feat-032-host-navigation.md)
+4. **FEAT-018 [deferred]** Built-in leaked-password protection requires a hosted Supabase project on Pro or higher. No upgrade is planned. [Rollout plan](../../sdlc/feat-018-leaked-password-protection.md)
 5. **FEAT-024 retagging** Prepare a separate reviewed event and host batch with exact before-and-after values and a rollback script. [Retagging plan](../../sdlc/feat-024-onboarding-interests.md#retagging-runbook)
+6. **FIX-004 [DONE]** Use **Partner (annual)** and **Community (free)** across all four Host surfaces. The event creation badge shows the plan first, followed by **Hosting included.** [Combined copy plan](../../sdlc/fix-004-fix-005-host-student-copy.md#fix-004-host-plan-label)
+7. **FIX-005 [DONE]** Use **Trust details** for the Student event disclosure and a short list with parentheses. [Combined copy plan](../../sdlc/fix-004-fix-005-host-student-copy.md#fix-005-student-event-trust-details)
 
 **P1 · Defer until submission requirements are covered**
 
-1. **FEAT-019** Let students view or withdraw their host suggestions and let reviewers reopen skipped suggestions.
+1. **FEAT-019** Let students view their own host suggestions and withdraw queued ones. Let reviewers return skipped suggestions to the queue for a separate send action. [Implementation plan for approval](../../sdlc/feat-019-host-suggestion-management.md)
 2. **FEAT-028** Source photos for existing groups.
-3. **FEAT-007** Add self-service password reset. Use team-assisted resets for the demo.
+3. **FEAT-007** Add **Forgot password?** to sign-in and a Supabase Auth recovery page. Verify reset email delivery before public rollout. Use team-assisted resets for the demo. [Implementation plan for approval](../../sdlc/feat-007-password-reset.md)
 
 **Additional Identified Tasks**
 
@@ -255,8 +256,8 @@ The following section contains feature work divided between Commons' two primary
 
 * **FIX-002** Filtered explicit stage mismatches from both personalized lists as a follow-up to FEAT-024. [Fix plan and UML](../../sdlc/fix-002-recommendation-stage.md)
 * **FEAT-023** Organization search and type filters in onboarding step 3, with follow selections preserved across filter changes.
-* **FIX-001** Read-only Commons reviewer host preview and submission restrictions. App and migration are ready for database verification and rollout.
-* **FEAT-024** Academic interests, additional community choices, and capped academic matching. App and migration are ready for database verification and rollout. Retagging awaits separate batch review.
+* **FIX-001** Read-only Commons reviewer host preview and submission restrictions. Reviewer and regular-account paths checked on the deployed app.
+* **FEAT-024** Academic interests, additional community choices, and capped academic matching. Academic ranking and preference persistence checked on the deployed app. Retagging awaits separate batch review.
 * **FEAT-005** Weighted recommendations, a capped past-RSVP topic bonus, and up to two “Worth a look” events with tag-based explanations.
 * **FEAT-002** Event tags in the roadmap's 6 categories: tag fields on the host form, feed filters for every category, tags on event pages, all sample events tagged, plus 4 new sample events so every filter value has a match (PR \#7).  
 * **FEAT-003** Location: events.regions (“most relevant to students in…”), host state picker, “For \<state\>” feed filter, state-based recommendations replacing the hard-coded Connecticut rule (PR \#6).  
@@ -278,7 +279,7 @@ The following section contains feature work divided between Commons' two primary
 | Dec 10 | this PR | Hosts can refer other hosts (workspace + Organizations page; invite names the referring org; Review page shows “Referred by”); presentation demo content; applied Jake's FEAT-024 and FIX-001 migrations to Supabase; migrations host\_referrals, demo\_presentation\_content |
 | Dec 10 | — | FIX-002: Filtered explicit stage mismatches before ranking “For you” or selecting “Worth a look”. “All events” keeps its existing filters. |
 | Dec 10 | — | FIX-001: Added read-only reviewer preview for Commons Demo College. Moderation remains available, and reviewer submissions are blocked in the app and migration. |
-| Dec 10 | — | FEAT-024: Added academic interests, expanded community choices, and a capped academic ranking bonus. Migration and catalog retagging are pending rollout. |
+| Dec 10 | — | FEAT-024: Added academic interests, expanded community choices, and a capped academic ranking bonus. Catalog retagging remains a separate P2 task. |
 | Dec 10 | — | FEAT-023: Added search and type filters to onboarding step 3. Filter changes preserve follow selections. |
 | Dec 10 | — | FEAT-005: Weighted the “For you” feed, added a capped past-RSVP topic bonus, and added “Worth a look” cards with tag-based explanations. Generated copy is post-MVP. |
 | Dec 10 | — | FEAT-001: Imported the first 11 reviewed organizers and 11 external events into FigmaChi with migration `20261210050409_feat001_real_catalog`. An exact-batch unpublish script is in `supabase/rollbacks/`. |
