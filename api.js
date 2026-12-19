@@ -70,6 +70,10 @@
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
     },
+    async requestPasswordReset(email) {
+      const redirectTo = new URL("reset-password.html", location.href).href;
+      await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    },
     async signOut() { await sb.auth.signOut(); },
 
     async saveProfile(fields) {
@@ -195,8 +199,19 @@
       if (error) throw error;
       return data;
     },
-    async hostSuggestions() {
-      const { data, error } = await sb.from("host_suggestions").select("*").order("created_at", { ascending: false }).limit(100);
+    async hostSuggestions(page, pageSize) {
+      const start = page * pageSize;
+      const { data, error } = await sb.from("host_suggestions")
+        .select("*, manual_claim:host_suggestion_manual_claims(claim_id, claimed_by, reviewer_name, claimed_at)")
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + pageSize);
+      if (error) throw error;
+      return data;
+    },
+    async myHostSuggestions(page, pageSize) {
+      const start = page * pageSize;
+      const { data, error } = await sb.from("host_suggestions").select("id, org_name, status, created_at")
+        .eq("suggested_by", API.user.id).eq("referrer_role", "student")
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + pageSize);
       if (error) throw error;
       return data;
     },
@@ -205,11 +220,10 @@
       if (error) throw error;
       return data;
     },
-    async setSuggestionStatus(id, status) {
-      const patch = { status };
-      if (status === "emailed") patch.emailed_at = new Date().toISOString();
-      const { error } = await sb.from("host_suggestions").update(patch).eq("id", id);
+    async manageHostSuggestion(id, action, claimId = null) {
+      const { data, error } = await sb.rpc("manage_host_suggestion", { p_id: id, p_action: action, p_claim_id: claimId });
       if (error) throw error;
+      return data;
     },
     mapEvent, mapOrg
   };

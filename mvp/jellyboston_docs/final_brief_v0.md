@@ -101,7 +101,7 @@ Plain HTML, CSS and JavaScript with no framework and no build step; Supabase hol
 | event\_questions | Questions sent ahead of an event | Students write; the host's org and the team read |
 | org\_plans | One row per org: plan (community / partner), offer (partner = annual, pilot = $25 spring pilot), active\_until, requested\_at, note | Hosts request via request\_partner\_plan(); only the team activates (admin\_set\_plan, admin\_record\_payment). Readable by the org's hosts and the team. |
 | host\_payments | Zelle payments received: payer, organization (on Commons or typed), amount, date, note, who recorded it | Team only, via admin\_record\_payment(); team reads and deletes |
-| host\_suggestions | Hosts suggested by students or referred by verified hosts (referrer\_role student/host, referrer\_org): org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed) | Students add via suggest\_host() only; they read their own rows. The team reads all and changes status. |
+| host\_suggestions | Hosts suggested by students or referred by verified hosts (referrer\_role student/host, referrer\_org): org name, contact name/email, website, note, status (queued / sending / emailed / duplicate / skipped / failed / withdrawn) | Students submit via suggest\_host(), read their own rows, and can withdraw queued or failed suggestions. The team manages the invite queue and manual email claims. |
 
 Database functions:
 
@@ -179,9 +179,9 @@ Both sides of the core flow work end to end against the live database. All 8 org
 
 **Commons team**
 
-* Review page (\#/admin): approve or reject pending organizations, events, students and questions.
+* Review page (\#/admin): approve or reject pending organizations, events, students and questions. **Host suggestions** shows each suggestion’s status. Reviewers can send or claim queued and failed invites, reopen skipped suggestions, and resolve manual email claims. [Host suggestion management](../../sdlc/feat-019-host-suggestion-management.md)
 * **Counselor check (FEAT-008):** whoever is on review duty handles it. Students who signed up through a counselor show an **Email counselor** button. It opens a prefilled email, cc'd to the team inbox, that asks only whether the student is enrolled and shares nothing about their background. Approve the student once the counselor replies from a school address. Meanwhile the student's account page says the check usually takes two school days and gives the team inbox. Pending students can still browse, RSVP and send (moderated) questions.
-* **Payments (FEAT-012):** shows the total received, progress toward $100, and a table of payer, organization, amount and date, with a CSV download for the Dec 21 report. **Record a payment** works for organizations on Commons (and can turn their pilot on) and for clubs not on Commons yet (type the name). Pilot requests appear under Partner plan requests with the requester's email and a **Record Zelle payment** button. Record only money that has arrived, and only from real hosts (not teammates, friends or family). A “Host suggestions” list shows every suggestion with its status; for queued ones: Send invite (automatic email), Email it myself (prefilled mailto), Mark emailed, Skip.
+* **Payments (FEAT-012):** shows the total received, progress toward $100, and a table of payer, organization, amount and date, with a CSV download for the Dec 21 report. **Record a payment** works for organizations on Commons (and can turn their pilot on) and for clubs not on Commons yet (type the name). Pilot requests appear under Partner plan requests with the requester's email and a **Record Zelle payment** button. Record only money that has arrived, and only from real hosts (not teammates, friends or family).
 * **Host preview** lets Commons reviewers browse the demo host dashboard and event details. Reviewer accounts retain moderation access. Host creation, organization applications, student host suggestions, and advance questions are blocked for reviewers.
 
 ## Open decisions (team)
@@ -212,13 +212,13 @@ P2: medium priority
 P1: low priority (After Dec 11)
 
 * **FEAT-006 [done Dec 19]** Hosts can't edit or cancel an event, change its join link or tags, or add a recording link or summary after it ends. Do these with SQL until they're built.  
-* **FEAT-007** No “forgot password” screen. For now, reset passwords in Supabase → Authentication → Users. [Implementation plan](../../sdlc/feat-007-password-reset.md)
+* **FEAT-007 [done]** Added **Forgot password?** and web recovery with global sign-out after reset. Jake confirmed email delivery and the reset flow after updating the recovery template. [Implementation changelog](../../sdlc/feat-007-password-reset.md#changelog)
 * **FEAT-008 [done Dec 19]** Counselor confirmation only stores the counselor's email; someone on the team has to contact them.  
 * **FEAT-009 [automated check done Dec 19]** Check the main screens on a phone (the feed now has more filters; check the filter bar wraps cleanly).  
 * **FEAT-013 [account deleted Dec 19; sample data is Jake's FEAT-027]** Before sending to graders: delete the stray student@demo.org account, and decide whether to keep or delete the sample data (SQL below).  
 * **FEAT-017 [done Dec 19: tests/, 95 checks]** Put the automated browser test in the repo. Claude had been running a Playwright test (68 checks across the student, host, admin and suggest-a-host flows, against a mocked Supabase), but it only lives in Claude's workspace, so nobody else can run it yet.  
 * **FEAT-018 [deferred]** Supabase’s built-in leaked-password protection requires a hosted project on Pro or higher. No upgrade is planned. [Supabase pricing](https://supabase.com/pricing)
-* **FEAT-019** Students can't see or withdraw their own host suggestions, and the team can't reopen a skipped one, from the app. Use the Supabase table editor for now. [Implementation plan](../../sdlc/feat-019-host-suggestion-management.md)
+* **FEAT-019 [DONE]** Student suggestion history and withdrawal, reviewer reopening, and manual invite claims are implemented. [Implementation and rollout](../../sdlc/feat-019-host-suggestion-management.md)
 * **FEAT-032 [done]** Simplified host navigation and preserved reviewer access to Host preview. [Implementation plan](../../sdlc/feat-032-host-navigation.md)
 * **FEAT-026** Disable commenting from host view 
 * **FEAT-027** Delete sample events 
@@ -291,9 +291,9 @@ The following section contains feature work divided between Commons' two primary
 
 **P1 · Defer until submission requirements are covered**
 
-1. **FEAT-019** Let students view their own host suggestions and withdraw queued ones. Let reviewers return skipped suggestions to the queue for a separate send action. [Implementation plan for approval](../../sdlc/feat-019-host-suggestion-management.md)
+1. **FEAT-019 [DONE]** Students can view and withdraw queued or failed suggestions. Reviewers can reopen skipped suggestions and resolve manual claims. [Implementation and rollout](../../sdlc/feat-019-host-suggestion-management.md)
 2. **FEAT-028** Source photos for existing groups.
-3. **FEAT-007** Add **Forgot password?** to sign-in and a Supabase Auth recovery page. Verify reset email delivery before public rollout. Use team-assisted resets for the demo. [Implementation plan for approval](../../sdlc/feat-007-password-reset.md)
+3. **FEAT-007 [done]** Jake confirmed self-service web password recovery after switching Gmail SMTP to port `465` and updating the reset email template. [Implementation changelog](../../sdlc/feat-007-password-reset.md#changelog)
 
 **Additional Identified Tasks**
 
@@ -302,6 +302,7 @@ The following section contains feature work divided between Commons' two primary
 
 ## Done
 
+* **FEAT-007** Self-service password recovery with Gmail delivery, verification when the user submits a new password, and global sign-out. [Implementation changelog](../../sdlc/feat-007-password-reset.md#changelog)
 * **FEAT-006** Host event edits and cancellation (migration host\_event\_tools).
 * **FEAT-008** Counselor confirmation via a prefilled "Email counselor" button; pending copy for students.
 * **FEAT-012 (app)** $25 spring pilot by Zelle and the team's payments log (migration pilot\_payments). Stripe dropped.

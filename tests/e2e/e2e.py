@@ -118,6 +118,22 @@ def handle(route):
                    "referrer_role": "host" if is_host else "student", "referrer_org": prof.get("org_id") if is_host else None}
             st["suggestions"].append(row)
             return j(route, [{"id": row["id"], "status": status}])
+        if table == "manage_host_suggestion":
+            row = next((x for x in st["suggestions"] if x["id"] == body["p_id"]), None)
+            if not is_admin or not row:
+                return j(route, {"message": "Suggestion not available"}, 403)
+            action = body["p_action"]
+            if action == "claim" and row["status"] in ("queued", "failed"):
+                row["manual_claim"] = {"claim_id": str(uuid.uuid4()), "claimed_by": uid,
+                                       "reviewer_name": prof["full_name"], "claimed_at": datetime.now(timezone.utc).isoformat()}
+                row["status"] = "sending"
+            elif action == "emailed" and row["status"] == "sending" and row.get("manual_claim", {}).get("claim_id") == body["p_claim_id"]:
+                row["status"] = "emailed"
+                row["emailed_at"] = datetime.now(timezone.utc).isoformat()
+                del row["manual_claim"]
+            else:
+                return j(route, {"message": "Suggestion state changed"}, 400)
+            return j(route, row["status"])
         if table == "request_partner_plan":
             oid = prof.get("org_id") if prof else None
             if not oid or st["orgs"][oid]["status"] != "verified": return j(route, {"code": "P0001", "message": "Verify your organization before requesting the Partner plan"}, 400)
@@ -364,7 +380,7 @@ def main():
             check("student sees a thank-you", "Thanks" in pg.inner_text("#toast"), pg.inner_text("#toast"))
             pg.click("[data-act=suggesthost]"); wait(200)
             pg.fill("#sgOrg", "Lincoln again"); pg.fill("#sgEmail", "admissions@lincoln-college.edu"); pg.check("#sgOk"); pg.click("#sgSend"); wait(800)
-            check("repeat suggestion is not emailed twice", st["suggestions"][-1]["status"] == "duplicate" and len(st["invites"]) == 1 and "won't email them twice" in pg.inner_text("#toast"), pg.inner_text("#toast"))
+            check("repeat suggestion is not emailed twice", st["suggestions"][-1]["status"] == "duplicate" and len(st["invites"]) == 1 and "already been suggested" in pg.inner_text("#toast"), pg.inner_text("#toast"))
             orgs_before = len(st["orgs"])
             for path in ("#/host", "#/host/create"):
                 pg.goto(B + path); wait(400)
@@ -460,11 +476,13 @@ def main():
             pg.locator("[data-act=setplan][data-d=partner]").click(); wait(800)
             check("admin activates Partner plan", st["plans"][org_id]["plan"] == "partner" and st["plans"][org_id]["active_until"] == "2027-12-10")
             txt = pg.inner_text("main")
-            check("admin sees host suggestions with note and contact", "Host suggestions · 2 to invite" in txt and "Lincoln College Admissions" in txt and "Great aid office" in txt, re.sub(r"\s+", " ", txt)[-400:])
-            mail = pg.locator("a:has-text('Email it myself')").first.get_attribute("href")
-            refmail = pg.locator("a:has-text('Email it myself')").nth(1).get_attribute("href")
+            check("admin sees host suggestions with note and contact", "2 waiting to send on this page" in txt and "Lincoln College Admissions" in txt and "Great aid office" in txt, re.sub(r"\s+", " ", txt)[-400:])
+            pg.locator(f"[data-act=sgmanage][data-d=claim][data-v='{sg['id']}']").click()
+            mail = pg.locator("a:has-text('Open email draft')").first.get_attribute("href")
+            pg.locator(f"[data-act=sgmanage][data-d=claim][data-v='{rf['id']}']").click()
+            refmail = pg.locator("a:has-text('Open email draft')").nth(1).get_attribute("href")
             check("referral email names the referring org", "invited%20Ridgeview%20Community%20College%20to%20host" in refmail and "Referred by" in pg.inner_text("main"), refmail[:160])
-            check("manual email link is prefilled", mail.startswith("mailto:admissions%40lincoln-college.edu") and "Apply%20to%20host" in mail, mail[:120])
+            check("claimed manual email link is prefilled and copies the team", mail.startswith("mailto:admissions%40lincoln-college.edu?cc=commons.team.mail%40gmail.com") and "Apply%20to%20host" in mail, mail[:120])
             pg.click("[data-act=paymodal]"); wait(300)
             pg.fill("#payPayerOrg", "Yale Y-IEEE"); pg.fill("#payName", "Priya Shah"); pg.click("#paySend"); wait(800)
             txt = pg.inner_text("main")
@@ -473,8 +491,9 @@ def main():
             pcsv = open(dl.value.path()).read()
             check("payments CSV for the Dec 21 report", "Yale Y-IEEE" in pcsv and "25" in pcsv, pcsv[:160])
             shot("e2e-13-payments")
-            pg.locator("[data-act=sgstatus][data-d=emailed]").first.click(); wait(800)
-            check("admin marks suggestion emailed", st["suggestions"][0]["status"] == "emailed" and "emailed" in pg.inner_text("main"))
+            pg.once("dialog", lambda dialog: dialog.accept())
+            pg.locator(f"[data-act=sgmanage][data-d=emailed][data-v='{sg['id']}']").click(); wait(800)
+            check("admin marks claimed suggestion emailed", sg["status"] == "emailed" and "invite sent" in pg.inner_text("main").lower())
             pg.goto(B + "#/account"); wait(); pg.click("[data-act=signout]"); wait(600); pg.goto(B + "#/discover"); pg.wait_for_selector("a.ev"); wait()
             pg.goto(B + "#/account"); wait(); pg.click("[data-act=authmode][data-v=signin]"); wait(200)
             pg.fill("#authEmail", "ts@lincoln-hs.k12.ca.us"); pg.fill("#authPassword", "goodpass123"); pg.click("[data-act=authsubmit]"); pg.wait_for_load_state("load"); wait(1000)

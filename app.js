@@ -140,7 +140,8 @@ window.startCommons = function () {
     },
     hostStep: 1, hostError: "", orgConsent: false, orgApp: { name: "", domain: (API.user && API.user.email || "").split("@")[1] || "", website: "", type: "nonprofit", kind: "" },
     auth: { mode: "signup", role: "student", method: "email", error: "", busy: false, sent: false, f: {} },
-    stats: {}, hostQs: {}, adminQ: null, myQs: [], questionDrafts: new Map(),
+    stats: {}, hostQs: {}, adminQ: null, adminSugg: null, adminSuggPage: 0,
+    myQs: [], questionDrafts: new Map(), mySugg: null, mySuggPage: 0,
     personalized: Boolean(STUDENT.topics.length || STUDENT.grade || STUDENT.communities?.length || STUDENT.academicInterests?.length),
     draft: null, plan: null, report: null, partnerNote: "", uploads: {}, reminders: { day: true, hour: true, deadlines: true }
   };
@@ -239,6 +240,7 @@ window.startCommons = function () {
   // Students suggest hosts; verified hosts refer other hosts (the invite names their org). Reviewers do neither.
   const referrerOrg = () => (API.profile?.role === "host" && ORG.cal ? calById(ORG.cal) : null);
   const canSuggestHost = () => !isReviewer() && (API.profile?.role !== "host" || referrerOrg()?.status === "verified");
+  const canManageOwnSuggestions = () => Boolean(API.user && API.profile?.role === "student" && !isReviewer());
   const REVIEWER_BLOCKED_HOST_ROUTES = new Set(["/host/create", "/host/verify", "/host/plan"]);
   const NAV = {
     student: [["#/discover", "compass", "Discover"], ["#/calendars", "grid", "Organizations"], ["#/my", "cal", "My Events"]],
@@ -267,11 +269,14 @@ window.startCommons = function () {
     [/^\/$/, discover],
     [/^\/onboarding$/, onboarding],
     [/^\/verify$/, verification],
+    [/^\/sign-in$/, signInPage],
+    [/^\/reset-request$/, passwordResetRequest],
     [/^\/account$/, verification],
     [/^\/admin$/, adminPage],
     [/^\/discover$/, discover],
     [/^\/event\/([\w-]+)$/, eventPage],
     [/^\/calendars$/, calendars],
+    [/^\/calendars\/my-suggestions$/, myHostSuggestions],
     [/^\/calendar\/([\w-]+)$/, calendarPage],
     [/^\/my$/, myEvents],
     [/^\/host$/, hostDash],
@@ -657,9 +662,33 @@ ${esc(draft.text)}</textarea>
   // ---------- CALENDARS ----------
   function calendars() {
     const list = matchingOrganizations(CALENDARS.filter((c) => c.status === "verified"), S.orgSearch, S.orgType);
-    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${canSuggestHost() ? `<button class="btn" data-act="suggesthost">${ic("plus")}${referrerOrg() ? "Refer a host" : "Suggest a host"}</button>` : ""}</div>
+    return `<div class="page-head"><div><p class="eyebrow">GOOD PEOPLE. OPEN DOORS.</p><h1>Partner organizations</h1><p class="muted">Find the people and programs that can help you move forward.</p></div>${canSuggestHost() ? `<div class="row"><button class="btn" data-act="suggesthost">${ic("plus")}${referrerOrg() ? "Refer a host" : "Suggest a host"}</button>${canManageOwnSuggestions() ? '<a class="btn ghost" href="#/calendars/my-suggestions">My host suggestions</a>' : ""}</div>` : ""}</div>
     <div class="org-filters">${organizationFilterControls({ search: S.orgSearch, type: S.orgType, searchId: "orgSearch", filterKey: "orgType" })}${S.orgType!=="all"||S.orgSearch?'<button class="btn ghost" data-act="clearorg">Reset</button>':''}</div>
     <p class="results-meta" role="status">${list.length} organization${list.length===1?'':'s'}</p><div class="host-board">${list.map(c=>`<article class="host-card"><a href="#/calendar/${c.id}"><div class="org-cover">${ORG_DETAILS[c.id]?.photo?stockPhoto(ORG_DETAILS[c.id].photo):cover(c.id,c.tone,c.kind)}</div><div class="org-card-body"><div class="row between">${logo(c,44)}<span class="org-verified" title="${esc(c.verify)}">${badge('Verified','shield','success')}</span></div><p class="eyebrow">${esc(c.kind)}</p><h2>${esc(c.name)}</h2><p class="muted small">${esc(c.blurb)}</p><div class="host-counts"><span>${EVENTS.filter(e=>e.cal===c.id&&!e.past&&e.status==='published').length} events</span>${ic('chevR')}</div></div></a><div class="org-card-footer"><button class="btn block ${S.following.has(c.id)?'':'primary'}" data-act="follow" data-v="${c.id}">${ic(S.following.has(c.id)?'check':'plus')}${S.following.has(c.id)?'Following':'Follow organization'}</button></div></article>`).join('')}</div>${!list.length?'<div class="empty"><h3>No organizations found</h3><p>Try a different type or search.</p><button class="btn" data-act="clearorg">Reset filters</button></div>':''}`;
+  }
+
+  const SUGGESTION_PAGE_SIZE = 20;
+  const canWithdrawSuggestion = (status) => status === "queued" || status === "failed";
+  const SUGGESTION_STATUS = {
+    queued: "Waiting to send", sending: "Invite in progress", emailed: "Invite sent",
+    duplicate: "Already suggested", skipped: "Skipped", failed: "Invite failed", withdrawn: "Withdrawn"
+  };
+  function myHostSuggestions() {
+    if (!canManageOwnSuggestions()) return '<div class="empty">Sign in with a student account to see your host suggestions.</div>';
+    if (!S.mySugg) {
+      const request = S.mySugg = {};
+      API.myHostSuggestions(S.mySuggPage, SUGGESTION_PAGE_SIZE)
+        .then(rows => { request.rows = rows; }).catch(error => { request.error = error.message; })
+        .finally(() => { if (S.mySugg === request) rerender(); });
+    }
+    const { rows, error } = S.mySugg;
+    const header = '<a class="text-link" href="#/calendars">Back to Organizations</a><div class="page-head"><h1>My host suggestions</h1><button class="btn" data-act="mysuggrefresh">Refresh</button></div>';
+    if (error) return `${header}<p class="host-error" role="alert">${esc(error)}</p>`;
+    if (!rows) return `${header}<p role="status">Loading suggestions…</p>`;
+    const list = rows.slice(0, SUGGESTION_PAGE_SIZE).map(row => `<article class="card stack-s"><div class="row between"><h2>${esc(row.org_name)}</h2>${badge(SUGGESTION_STATUS[row.status] || row.status, "clock", "neutral")}</div><p class="small muted">Submitted ${esc(new Date(row.created_at).toLocaleDateString())}</p>${canWithdrawSuggestion(row.status) ? `<div><button class="btn sm" data-act="sgwithdraw" data-v="${esc(row.id)}">Withdraw</button></div>` : ""}</article>`).join("");
+    const previous = S.mySuggPage ? '<button class="btn" data-act="mysuggpage" data-v="-1">Previous</button>' : "";
+    const next = rows.length > SUGGESTION_PAGE_SIZE ? '<button class="btn" data-act="mysuggpage" data-v="1">Next</button>' : "";
+    return `${header}<div class="stack">${list || '<p class="empty">No suggestions on this page.</p>'}${previous || next ? `<nav class="row" aria-label="Suggestion pages">${previous}${next}</nav>` : ""}</div>`;
   }
 
   function calendarPage(id) {
@@ -688,6 +717,47 @@ ${esc(draft.text)}</textarea>
     </div></div>`;
   }
   // ---------- VERIFICATION ----------
+  const RESET_EMAIL_GUIDANCE = "Reset emails come from commons.team.mail@gmail.com and can take up to 5 minutes. Check your spam folder if you don’t see the email.";
+
+  function signInPage() {
+    S.auth.mode = "signin";
+    history.replaceState(null, "", "#/verify");
+    return verification();
+  }
+
+  function passwordResetRequest() {
+    return `<div class="verification-page"><section class="verification-card stack">
+      <h1>Reset your password</h1>
+      <p class="muted">Enter the email you use to sign in to Commons.</p>
+      <form id="password-reset-request" class="stack">
+        <label class="field">Email<input class="input" name="email" type="email" autocomplete="email" required value="${esc(S.auth.f.authEmail || "")}"></label>
+        <button class="btn primary block" type="submit">Send reset link</button>
+      </form>
+      <div class="card flat"><p id="reset-request-status" class="small muted" role="status">${RESET_EMAIL_GUIDANCE}</p></div>
+      <a class="text-link" href="#/sign-in">Back to sign in</a>
+    </section></div>`;
+  }
+
+  async function requestPasswordReset(form) {
+    const button = $('button[type="submit"]', form);
+    if (button.disabled) return;
+    const status = $("#reset-request-status");
+    button.disabled = true;
+    status.textContent = "Sending…";
+    let timer;
+    try {
+      const email = form.elements.email.value.trim().toLowerCase();
+      const deadline = new Promise((resolve) => { timer = setTimeout(resolve, 15000); });
+      await Promise.race([API.requestPasswordReset(email), deadline]);
+    } catch {
+      // The same response covers unknown accounts, rate limits, and delivery errors.
+    } finally {
+      clearTimeout(timer);
+      status.textContent = `If a Commons account exists for that email, look for a reset link. ${RESET_EMAIL_GUIDANCE}`;
+      button.disabled = false;
+    }
+  }
+
   function verification() {
     const A = S.auth;
     if (API.user) {
@@ -708,6 +778,7 @@ ${esc(draft.text)}</textarea>
       ${studentFields}${hostFields}${field("authEmail", signup && !host && A.method === "email" ? "School email" : signup && host ? "Work email" : "Email", "email", host ? "you@organization.org" : signup && A.method === "email" ? "you@school.org" : "you@example.com", 'autocomplete="email"')}${field("authPassword", "Password", "password", signup ? "At least 8 characters" : "", `autocomplete="${signup ? "new-password" : "current-password"}"`)}
       <p id="authError" class="error-text" role="alert">${esc(A.error)}</p>
       <button class="btn primary block" data-act="authsubmit" ${A.busy ? "disabled" : ""}>${A.busy ? "One moment…" : signup ? "Create account" : "Sign in"} ${ic("chevR")}</button>
+      ${signup ? "" : '<a class="text-link" href="#/reset-request">Forgot password?</a>'}
       <button class="btn ghost" data-act="authrole" data-v="${host ? "student" : "host"}">${host ? "I'm a student" : "I host events for students"}</button>
       ${!host ? `<p class="small muted">${ic("lock")} Commons reviews student status separately from email confirmation. You can RSVP and send questions after signing in. Background questions are optional and never shared with hosts individually.</p>` : ""}</section></div>`;
   }
@@ -971,19 +1042,36 @@ ${esc(draft.text)}</textarea>
   }
 
   function suggestionsSection() {
-    if (!S.adminSugg) { S.adminSugg = "loading"; API.hostSuggestions().then(r => { S.adminSugg = r; rerender(); }).catch(err => { S.adminSugg = { error: err.message }; rerender(); }); }
-    const L = S.adminSugg;
-    if (L === "loading") return '<section class="card stack"><h2>Host suggestions</h2><p class="small muted">Loading…</p></section>';
-    if (L.error) return `<section class="card stack"><h2>Host suggestions</h2><p class="small muted">${esc(L.error)}</p></section>`;
-    const tone = { queued: "warning", failed: "warning", sending: "neutral", emailed: "success", duplicate: "neutral", skipped: "neutral" };
-    const open = L.filter(x => x.status === "queued" || x.status === "failed").length;
+    if (!S.adminSugg) {
+      const request = S.adminSugg = {};
+      API.hostSuggestions(S.adminSuggPage, SUGGESTION_PAGE_SIZE)
+        .then(rows => { request.rows = rows; }).catch(error => { request.error = error.message; })
+        .finally(() => { if (S.adminSugg === request) rerender(); });
+    }
+    const { rows, error } = S.adminSugg;
+    if (error) return `<section class="card stack"><h2>Host suggestions</h2><p class="small muted">${esc(error)}</p></section>`;
+    if (!rows) return '<section class="card stack"><h2>Host suggestions</h2><p class="small muted">Loading…</p></section>';
+    const L = rows.slice(0, SUGGESTION_PAGE_SIZE);
+    const tone = { queued: "warning", failed: "warning", emailed: "success" };
+    const open = L.filter(x => canWithdrawSuggestion(x.status)).length;
     const row = (x) => {
       const referrer = x.referrer_role === "host" ? (calById(x.referrer_org)?.name || "A host on Commons") : null;
       const mail = `mailto:${encodeURIComponent(x.contact_email)}?cc=${encodeURIComponent(TEAM_EMAIL)}&subject=${encodeURIComponent(inviteSubject(x.org_name, referrer))}&body=${encodeURIComponent(inviteText(x.org_name, x.contact_name, referrer))}`;
-      const actions = x.status === "queued" || x.status === "failed" ? `<div class="row"><button class="btn sm primary" data-act="sgsend" data-v="${esc(x.id)}">Send invite</button><a class="btn sm" href="${esc(mail)}">Email it myself</a><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="emailed">Mark emailed</button><button class="btn sm ghost" data-act="sgstatus" data-v="${esc(x.id)}" data-d="skipped">Skip</button></div>` : "";
-      return `<div class="card flat stack-s"><div class="row between"><b>${esc(x.org_name)}</b>${badge(x.status, x.status === "emailed" ? "check" : "clock", tone[x.status] || "neutral")}</div><span class="small muted">${referrer ? "Referred by " + esc(referrer) : "Student suggestion"} · ${x.contact_name ? esc(x.contact_name) + " · " : ""}${esc(x.contact_email)}${x.website ? " · " + esc(x.website) : ""} · ${new Date(x.created_at).toLocaleDateString()}${x.emailed_at ? " · emailed " + new Date(x.emailed_at).toLocaleDateString() : ""}</span>${x.note ? `<p class="small">“${esc(x.note)}”</p>` : ""}${x.error ? `<p class="small error-text">${esc(x.error)}</p>` : ""}${actions}</div>`;
+      const claim = x.manual_claim;
+      const action = (label, value, claimId) => `<button class="btn sm" data-act="sgmanage" data-v="${esc(x.id)}" data-d="${value}"${claimId ? ` data-claim="${esc(claimId)}"` : ""}>${label}</button>`;
+      let actions = "";
+      if (canWithdrawSuggestion(x.status)) {
+        actions = `<div class="row"><button class="btn sm primary" data-act="sgsend" data-v="${esc(x.id)}">Send invite</button>${action("Email it myself", "claim")}${action("Skip", "skip")}</div>`;
+      } else if (x.status === "skipped") {
+        actions = `<div>${action("Reopen", "reopen")}</div>`;
+      } else if (x.status === "sending" && claim) {
+        actions = `<p class="small muted">Manual email claimed by ${esc(claim.reviewer_name)} on ${esc(new Date(claim.claimed_at).toLocaleString())}.</p><div class="row">${claim.claimed_by === API.user?.id ? `<a class="btn sm" href="${esc(mail)}">Open email draft</a>` : ""}${action("Mark emailed", "emailed", claim.claim_id)}${action("Release claim", "release", claim.claim_id)}</div>`;
+      }
+      return `<div class="card flat stack-s"><div class="row between"><b>${esc(x.org_name)}</b>${badge(SUGGESTION_STATUS[x.status] || x.status, x.status === "emailed" ? "check" : "clock", tone[x.status] || "neutral")}</div><span class="small muted">${referrer ? "Referred by " + esc(referrer) : "Student suggestion"} · ${x.contact_name ? esc(x.contact_name) + " · " : ""}${esc(x.contact_email)}${x.website ? " · " + esc(x.website) : ""} · ${new Date(x.created_at).toLocaleDateString()}${x.emailed_at ? " · emailed " + new Date(x.emailed_at).toLocaleDateString() : ""}</span>${x.note ? `<p class="small">“${esc(x.note)}”</p>` : ""}${x.error ? `<p class="small error-text">${esc(x.error)}</p>` : ""}${actions}</div>`;
     };
-    return `<section class="card stack"><h2>Host suggestions · ${open} to invite</h2><p class="small muted">Suggested by students. Each contact gets one email at most; the student is never named.</p>${L.length ? L.map(row).join("") : '<p class="small muted">No suggestions yet.</p>'}</section>`;
+    const previous = S.adminSuggPage ? '<button class="btn" data-act="adminsuggpage" data-v="-1">Previous</button>' : "";
+    const next = rows.length > SUGGESTION_PAGE_SIZE ? '<button class="btn" data-act="adminsuggpage" data-v="1">Next</button>' : "";
+    return `<section class="card stack"><h2>Host suggestions</h2><p class="small muted">${open} waiting to send on this page. Student names stay private.</p>${L.length ? L.map(row).join("") : '<p class="small muted">No suggestions on this page.</p>'}${previous || next ? `<nav class="row" aria-label="Review suggestion pages">${previous}${next}</nav>` : ""}</section>`;
   }
   function hostPlan() {
     const gate = hostGate(); if (gate) return gate;
@@ -1128,9 +1216,33 @@ ${esc(draft.text)}</textarea>
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       const r = await API.suggestHost(fields);
+      S.mySugg = null;
+      S.mySuggPage = 0;
       closeModal();
-      toast(r.status === "duplicate" ? "Thanks! They've already been suggested, so we won't email them twice." : r.sent ? `Thanks! We emailed ${fields.org} an invite to host.` : `Thanks! We'll invite ${fields.org} to host.`);
+      toast(r.status === "duplicate" ? "Thanks! This host has already been suggested." : r.sent ? `Thanks! We emailed ${fields.org} an invite to host.` : `Thanks! We saved your suggestion for ${fields.org}.`);
     } catch (e) { err.textContent = e.message || "Couldn't send. Try again."; btn.disabled = false; btn.textContent = referrerOrg() ? "Send referral" : "Send suggestion"; }
+  }
+
+  async function manageSuggestion(button, action, claim) {
+    const studentAction = action === "withdraw";
+    const confirmation = {
+      withdraw: "Withdraw this suggestion? Commons will stop trying to send the invitation.",
+      emailed: "Confirm that the invitation was sent before marking it emailed.",
+      release: "Confirm that the invitation was not sent and the email draft was discarded before releasing this claim."
+    }[action];
+    if (confirmation && !window.confirm(confirmation)) return;
+    button.disabled = true;
+    try {
+      await API.manageHostSuggestion(button.dataset.v, action, claim);
+      const message = { withdraw: "Suggestion withdrawn", claim: "Claim saved. Select Open email draft to continue.", release: "Claim released", emailed: "Invite marked emailed", skip: "Suggestion skipped", reopen: "Suggestion reopened and queued" };
+      toast(message[action]);
+    } catch (error) {
+      toast(error.message || "Could not update the suggestion.");
+    } finally {
+      if (studentAction) S.mySugg = null;
+      else S.adminSugg = null;
+      rerender();
+    }
   }
 
   function heardModal(id) {
@@ -1217,6 +1329,10 @@ ${esc(draft.text)}</textarea>
     if (form.id === "payForm") { ev.preventDefault(); savePayment(); return; }
     if (form.id === "evEditForm") { ev.preventDefault(); saveEventEdit(form); return; }
     if (form.id === "evCancelForm") { ev.preventDefault(); saveEventCancel(form); return; }
+    if (form.id === "password-reset-request") {
+      ev.preventDefault();
+      return requestPasswordReset(form);
+    }
     if (form.id !== "event-question") return;
     ev.preventDefault();
     return submitQuestion(form.dataset.eventId, $("#preq", form).value);
@@ -1239,8 +1355,18 @@ ${esc(draft.text)}</textarea>
       case "adminreload": S.adminQ=null; S.adminSugg=null; S.payments=null; rerender(); break;
       case "suggesthost": if (!canSuggestHost()) break; if (!API.user) { toast("Sign in to suggest a host"); go("#/verify"); break; } suggestModal(); break;
       case "closemodal": closeModal(); break;
-      case "sgsend": { el.disabled = true; API.sendInvite(v).then(r => { toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : "Not sent: " + (r.status || "unknown")); S.adminSugg = null; rerender(); }).catch(err => { toast("Couldn't send: " + err.message); el.disabled = false; }); break; }
-      case "sgstatus": API.setSuggestionStatus(v, el.dataset.d).then(() => { S.adminSugg = null; rerender(); }).catch(err => toast("Couldn't update: " + err.message)); break;
+      case "mysuggrefresh": S.mySugg = null; rerender(); break;
+      case "mysuggpage": S.mySuggPage = Math.max(0, S.mySuggPage + Number(v)); S.mySugg = null; rerender(); break;
+      case "adminsuggpage": S.adminSuggPage = Math.max(0, S.adminSuggPage + Number(v)); S.adminSugg = null; rerender(); break;
+      case "sgwithdraw": if (canManageOwnSuggestions()) manageSuggestion(el, "withdraw"); break;
+      case "sgmanage": if (isReviewer()) manageSuggestion(el, el.dataset.d, el.dataset.claim); break;
+      case "sgsend": {
+        el.disabled = true;
+        API.sendInvite(v).then(r => {
+          toast(r.sent ? "Invite sent" : r.reason === "email_not_configured" ? "Automatic email isn't set up yet. Use “Email it myself”." : r.status === "sending" ? "Delivery is unconfirmed. Check the provider before sending again." : SUGGESTION_STATUS[r.status] || "The suggestion has already been handled.");
+        }).catch(err => toast("Couldn't confirm the send: " + err.message)).finally(() => { S.adminSugg = null; rerender(); });
+        break;
+      }
 
       case "close": closeModal(); break;
       case "topic": S.topic = v; rerender(); break;

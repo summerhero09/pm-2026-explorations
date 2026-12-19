@@ -14,8 +14,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const TEAM_EMAIL = "commons.team.mail@gmail.com";
 
 type Mail = { to: string; subject: string; text: string; html: string };
-// Returns null when no sender is configured, otherwise an error string ("" on success).
-async function sendMail(m: Mail): Promise<string | null> {
+type Delivery = { status: "emailed" | "failed" | "sending"; error: string | null };
+const sent: Delivery = { status: "emailed", error: null };
+// Keep the claim when the provider might have accepted the message before a connection failed.
+const unconfirmed: Delivery = { status: "sending", error: "Delivery could not be confirmed. Check the email provider before sending again." };
+const rejected = (code: number): Delivery => ({ status: "failed", error: `Email provider rejected the invite (${code}).` });
+
+async function sendMail(m: Mail): Promise<Delivery> {
   const replyTo = Deno.env.get("INVITE_REPLY_TO") || TEAM_EMAIL;
   const gmailPass = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
   if (gmailPass) {
@@ -25,17 +30,22 @@ async function sendMail(m: Mail): Promise<string | null> {
       const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
       const t = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: gmailPass } });
       await t.sendMail({ from: `Commons <${user}>`, to: m.to, replyTo, subject: m.subject, text: m.text, html: m.html });
-      return "";
-    } catch (e) { return `gmail: ${(e as Error).message}`.slice(0, 500); }
+      return sent;
+    } catch (error) {
+      const code = (error as { responseCode?: number })?.responseCode;
+      return typeof code === "number" && code >= 400 && code < 600 ? rejected(code) : unconfirmed;
+    }
   }
   const apiKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("INVITE_FROM");
-  if (!apiKey || !from) return null;
+  if (!apiKey || !from) return { status: "failed", error: "Invite sender is not configured." };
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html, reply_to: replyTo }),
-  });
-  return res.ok ? "" : (await res.text()).slice(0, 500);
+  }).catch(() => null);
+  if (res?.ok) return sent;
+  if (res && res.status >= 400 && res.status < 500 && res.status !== 408) return rejected(res.status);
+  return unconfirmed;
 }
 const senderConfigured = () => !!(Deno.env.get("GMAIL_APP_PASSWORD") || (Deno.env.get("RESEND_API_KEY") && Deno.env.get("INVITE_FROM")));
 
@@ -102,20 +112,11 @@ Deno.serve(async (req) => {
   if (s.suggested_by !== user.id && !prof?.is_admin) return json({ error: "Not allowed" }, 403);
   if (s.status !== "queued" && !(prof?.is_admin && s.status === "failed")) return json({ sent: false, status: s.status });
 
-  if (!senderConfigured()) return json({ sent: false, status: "queued", reason: "email_not_configured" });
+  if (!senderConfigured()) return json({ sent: false, status: s.status, reason: "email_not_configured" });
 
-  // Claim the row so two calls can't both send.
-  const { data: claimed } = await admin.from("host_suggestions").update({ status: "sending", error: null })
-    .eq("id", id).in("status", ["queued", "failed"]).select("id");
-  if (!claimed?.length) return json({ sent: false, status: "already_handled" });
-
-  // Each address is invited at most once.
-  const { count } = await admin.from("host_suggestions").select("id", { count: "exact", head: true })
-    .eq("contact_email", s.contact_email).eq("status", "emailed"); // emails are stored lowercased by suggest_host
-  if (count) {
-    await admin.from("host_suggestions").update({ status: "duplicate" }).eq("id", id);
-    return json({ sent: false, status: "duplicate" });
-  }
+  const { data: claim, error: claimError } = await admin.rpc("claim_automatic_host_invite", { p_id: id, p_actor: user.id });
+  if (claimError) return json({ error: "Could not claim invite" }, 500);
+  if (claim !== "claimed") return json({ sent: false, status: claim });
 
   const site = (Deno.env.get("SITE_URL") || "https://pm-2026-explorations.vercel.app").replace(/\/$/, "");
   let referrer: string | null = null;
@@ -124,15 +125,10 @@ Deno.serve(async (req) => {
     referrer = ro?.name || null;
   }
   const mail = inviteEmail(s.org_name, s.contact_name, `${site}/#/host`, referrer);
-  const err = await sendMail({ to: s.contact_email, ...mail });
-  if (err === null) {
-    await admin.from("host_suggestions").update({ status: "queued" }).eq("id", id);
-    return json({ sent: false, status: "queued", reason: "email_not_configured" });
-  }
-  if (err) {
-    await admin.from("host_suggestions").update({ status: "failed", error: err }).eq("id", id);
-    return json({ sent: false, status: "failed" }, 502);
-  }
-  await admin.from("host_suggestions").update({ status: "emailed", emailed_at: new Date().toISOString() }).eq("id", id);
-  return json({ sent: true, status: "emailed" });
+  const { status, error: failure } = await sendMail({ to: s.contact_email, ...mail });
+  const { error: saveError } = await admin.from("host_suggestions").update({
+    status, error: failure, emailed_at: status === "emailed" ? new Date().toISOString() : null,
+  }).eq("id", id).eq("status", "sending");
+  if (saveError) return json({ error: "Could not record the invite result" }, 500);
+  return json({ sent: status === "emailed", status });
 });
