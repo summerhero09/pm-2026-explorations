@@ -11,7 +11,7 @@ Open the [Commons app](https://pm-2026-explorations.vercel.app/) and sign in fro
 ## Host login
 
 - Email `host@commons-demo.org`
-- Password `CommonsHost2026!`
+- Password `123456789`
 - Open [Host workspace](https://pm-2026-explorations.vercel.app/#/host)
 
 ## Review login
