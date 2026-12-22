@@ -44,7 +44,7 @@ update public.profiles set is_admin = true
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
-Current accounts: the demo logins above, rose.z@yale.edu and jake.boston@yale.edu (both students with the team role), and real sign-ups. The stray student@demo.org test account was deleted on Dec 19 (FEAT-013).
+Current accounts (Dec 21): the three demo logins above, rose.z@yale.edu and jake.boston@yale.edu (students with the team role), and the 12 sample students demo.student01–12@commons-demo.org, whose RSVPs give the demo host its reach numbers. On Dec 21 Rose deleted every other account (2 test hosts with their orgs "Figma Chi" and "host test 1", and 7 early sign-ups); the stray student@demo.org was deleted on Dec 19 (FEAT-013).
 
 ### Team Gmail (FEAT-016)
 
