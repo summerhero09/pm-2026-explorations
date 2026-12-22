@@ -30,7 +30,7 @@ Sign in from the person icon at the top right of the live site. These are demo a
 | Flow | Email | Password | What it can do |
 | :---- | :---- | :---- | :---- |
 | Student | student@commons-demo.org | 123456789 | Personalize the feed, RSVP, take next steps, send questions, suggest a host. Verified; Senior in California, first-gen, follows Ashford, Bright Path and Commons Demo College. |
-| Host | host@commons-demo.org | CommonsHost2026\! | Belongs to the verified demo org “Commons Demo College”: create events, see reach, refer other hosts |
+| Host | host@commons-demo.org | 123456789 | Belongs to the verified demo org “Commons Demo College”: create events, see reach, refer other hosts |
 | Commons team (Review page) | team@commons-team.org (role “team”, not a student) | 123456789 | Approves organizations, events, students and questions at \#/admin |
 
 **Student accounts can't become hosts.** The host pages show “This is a student account” and the database (apply\_org) refuses org applications from student accounts, so the shared student login stays a student. To test hosting, sign up a separate host account with a work email.
